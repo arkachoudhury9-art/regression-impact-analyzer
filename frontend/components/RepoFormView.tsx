@@ -1,15 +1,25 @@
 "use client";
 
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
+import AccountTreeOutlinedIcon from "@mui/icons-material/AccountTreeOutlined";
+import BoltOutlinedIcon from "@mui/icons-material/BoltOutlined";
 import AttachFileIcon from "@mui/icons-material/AttachFile";
 import CancelIcon from "@mui/icons-material/Cancel";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutlineOutlined";
+import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
+import LinkOutlinedIcon from "@mui/icons-material/LinkOutlined";
+import SourceOutlinedIcon from "@mui/icons-material/SourceOutlined";
+import SyncOutlinedIcon from "@mui/icons-material/SyncOutlined";
+import WarningAmberOutlinedIcon from "@mui/icons-material/WarningAmberOutlined";
 import Accordion from "@mui/material/Accordion";
 import AccordionDetails from "@mui/material/AccordionDetails";
 import AccordionSummary from "@mui/material/AccordionSummary";
+import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import Chip from "@mui/material/Chip";
 import CircularProgress from "@mui/material/CircularProgress";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
@@ -18,9 +28,9 @@ import DialogTitle from "@mui/material/DialogTitle";
 import IconButton from "@mui/material/IconButton";
 import List from "@mui/material/List";
 import ListItem from "@mui/material/ListItem";
-import ListItemText from "@mui/material/ListItemText";
 import MenuItem from "@mui/material/MenuItem";
 import Paper from "@mui/material/Paper";
+import Snackbar from "@mui/material/Snackbar";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
@@ -28,7 +38,17 @@ import { useRouter } from "next/navigation";
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { fetchRepositoryBranches } from "../lib/github";
 
-const REFERENCE_DOC_ACCEPT = ".pdf,.doc,.docx,.ppt,.pptx,.txt,image/*";
+const REFERENCE_DOC_ACCEPT = ".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.xlsm,.txt,image/*";
+const REFERENCE_DOC_FORMATS = [
+  "PDF",
+  "Word (.doc, .docx)",
+  "Excel (.xls, .xlsx, .xlsm)",
+  "PowerPoint (.ppt, .pptx)",
+  "Text (.txt)",
+  "Images",
+];
+
+type ChangeDetectionMethod = "webhook" | "polling";
 
 function fileKey(file: File): string {
   return `${file.name}-${file.size}-${file.lastModified}`;
@@ -38,6 +58,8 @@ export default function RepoFormView() {
   const router = useRouter();
   const [repoName, setRepoName] = useState("");
   const [repoLink, setRepoLink] = useState("");
+  const [changeDetectionMethod, setChangeDetectionMethod] =
+    useState<ChangeDetectionMethod>("webhook");
   const [branches, setBranches] = useState<string[]>([]);
   const [selectedBranch, setSelectedBranch] = useState("");
   const [branchLookupLoading, setBranchLookupLoading] = useState(false);
@@ -45,6 +67,7 @@ export default function RepoFormView() {
   const [branchLookupComplete, setBranchLookupComplete] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [files, setFiles] = useState<File[]>([]);
+  const [duplicateFileMessage, setDuplicateFileMessage] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
 
   function handleRepositoryUrlChange(value: string) {
@@ -85,20 +108,30 @@ export default function RepoFormView() {
 
   function handleFileSelection(event: ChangeEvent<HTMLInputElement>) {
     const selectedFiles = Array.from(event.currentTarget.files ?? []);
-    setFiles((currentFiles) => {
-      const seenKeys = new Set(currentFiles.map(fileKey));
-      return [
-        ...currentFiles,
-        ...selectedFiles.filter((file) => {
-          const key = fileKey(file);
-          if (seenKeys.has(key)) {
-            return false;
-          }
-          seenKeys.add(key);
-          return true;
-        }),
-      ];
+    setDuplicateFileMessage("");
+    const seenKeys = new Set(files.map(fileKey));
+    const filesToAdd: File[] = [];
+    const duplicateNames = new Set<string>();
+
+    selectedFiles.forEach((file) => {
+      const key = fileKey(file);
+      if (seenKeys.has(key)) {
+        duplicateNames.add(file.name);
+        return;
+      }
+      seenKeys.add(key);
+      filesToAdd.push(file);
     });
+
+    if (filesToAdd.length > 0) {
+      setFiles((currentFiles) => [...currentFiles, ...filesToAdd]);
+    }
+    if (duplicateNames.size === 1) {
+      setDuplicateFileMessage(`"${Array.from(duplicateNames)[0]}" is already selected.`);
+    } else if (duplicateNames.size > 1) {
+      setDuplicateFileMessage(`${duplicateNames.size} files are already selected.`);
+    }
+
     event.currentTarget.value = "";
   }
 
@@ -116,6 +149,86 @@ export default function RepoFormView() {
     setSubmitError("");
     setDialogOpen(true);
   }
+
+  const preparationItems = [
+    {
+      icon: <SourceOutlinedIcon fontSize="small" />,
+      title: "Repository name",
+      description: "Use the GitHub owner/repository format, such as octocat/hello-world.",
+    },
+    {
+      icon: <LinkOutlinedIcon fontSize="small" />,
+      title: "Repository link",
+      description: "Paste the GitHub URL, for example https://github.com/owner/repository.",
+    },
+    {
+      icon: <AccountTreeOutlinedIcon fontSize="small" />,
+      title: "Branch to analyze",
+      description: "Choose a branch after entering the repository URL. This field is required.",
+    },
+    {
+      icon: <BoltOutlinedIcon fontSize="small" />,
+      title: "Change detection",
+      description:
+        "GitHub webhook is recommended. Polling requires backend configuration and is not yet connected to analysis.",
+    },
+    {
+      icon: <DescriptionOutlinedIcon fontSize="small" />,
+      title: "Reference documents (optional)",
+      description:
+        "Architecture notes, API specifications, or test plans can help provide context. PDF, Office, text, and image files are accepted.",
+    },
+  ];
+
+  const prerequisiteSteps =
+    changeDetectionMethod === "webhook"
+      ? [
+          <Typography key="deploy" variant="body2">
+            Deploy the API so GitHub can reach it over public HTTPS.
+          </Typography>,
+          <Typography key="settings" variant="body2">
+            In your repository, open <strong>Settings → Webhooks → Add webhook</strong>.
+          </Typography>,
+          <Box key="url">
+            <Typography variant="body2">Use this payload URL:</Typography>
+            <Typography
+              component="code"
+              variant="body2"
+              sx={{
+                display: "block",
+                mt: 0.75,
+                p: 1.25,
+                bgcolor: "background.paper",
+                border: 1,
+                borderColor: "divider",
+                borderRadius: 1.25,
+                fontFamily: "monospace",
+                overflowWrap: "anywhere",
+              }}
+            >
+              https://YOUR_API_HOST/webhook/trigger
+            </Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
+              Replace YOUR_API_HOST with your deployed API host; localhost will not work.
+            </Typography>
+          </Box>,
+          <Typography key="events" variant="body2">
+            Choose <strong>application/json</strong>, select <strong>Just the push event</strong>,
+            keep the webhook active, then save it.
+          </Typography>,
+          <Typography key="test" variant="body2">
+            Push a commit to the repository to test the webhook delivery.
+          </Typography>,
+        ]
+      : [
+          <Typography key="configure" variant="body2">
+            Configure the API&apos;s repository and branch settings to match the values entered
+            above.
+          </Typography>,
+          <Typography key="schedule" variant="body2">
+            Keep the API service running. Its current polling schedule runs every five minutes.
+          </Typography>,
+        ];
 
   return (
     <>
@@ -137,82 +250,141 @@ export default function RepoFormView() {
         <Accordion
           disableGutters
           defaultExpanded={false}
-          aria-labelledby="webhook-prerequisite-title"
+          aria-labelledby="change-detection-title"
           sx={{
             gridArea: "prerequisites",
             border: 1,
             borderColor: "divider",
-            borderRadius: 1,
-            boxShadow: "none",
+            borderRadius: 2,
+            boxShadow: "0 8px 24px rgba(15, 23, 42, 0.06)",
             "&:before": { display: "none" },
+            overflow: "hidden",
           }}
         >
           <AccordionSummary
             expandIcon={<ExpandMoreIcon />}
-            aria-controls="webhook-prerequisite-content"
-            id="webhook-prerequisite-title"
+            aria-controls="change-detection-content"
+            id="change-detection-summary"
+            sx={{
+              px: { xs: 2, sm: 2.5 },
+              py: 1,
+              "& .MuiAccordionSummary-content": { my: 1.5 },
+              "& .MuiAccordionSummary-content.Mui-expanded": { my: 1.5 },
+            }}
           >
-            <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 600 }}>
-              GitHub webhook prerequisite
-            </Typography>
-          </AccordionSummary>
-          <AccordionDetails id="webhook-prerequisite-content">
-            <Typography variant="body2" color="text.secondary">
-              Configure this before expecting push events to trigger analysis.
-            </Typography>
-            <Stack component="ol" spacing={1.25} sx={{ pl: 2.5, my: 2 }}>
-              <Box component="li">
-                <Typography variant="body2">
-                  Deploy the API so GitHub can reach it over public HTTPS.
-                </Typography>
-              </Box>
-              <Box component="li">
-                <Typography variant="body2">
-                  In your repository, open <strong>Settings → Webhooks → Add webhook</strong>.
-                </Typography>
-              </Box>
-              <Box component="li">
-                <Typography variant="body2">Use this payload URL:</Typography>
-                <Typography
-                  component="code"
-                  variant="caption"
-                  sx={{
-                    display: "block",
-                    mt: 0.5,
-                    p: 1,
-                    bgcolor: "action.hover",
-                    borderRadius: 1,
-                    overflowWrap: "anywhere",
-                  }}
-                >
-                  https://YOUR_API_HOST/webhook/trigger
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  Replace YOUR_API_HOST with your deployed API host; localhost will not work.
-                </Typography>
-              </Box>
-              <Box component="li">
-                <Typography variant="body2">
-                  Choose <strong>application/json</strong>, select <strong>Just the push event</strong>,
-                  keep the webhook active, then save it.
-                </Typography>
-              </Box>
-              <Box component="li">
-                <Typography variant="body2">
-                  Push a commit to the repository to test the webhook delivery.
-                </Typography>
-              </Box>
-            </Stack>
-            <Box
-              role="note"
-              sx={{ pl: 1.5, py: 0.5, borderLeft: 3, borderColor: "warning.main" }}
+            <Stack
+              direction="row"
+              spacing={1.5}
+              sx={{ width: "100%", pr: 1, alignItems: "center" }}
             >
-              <Typography variant="caption" color="text.secondary">
-                Security note: this backend does not currently verify GitHub webhook signatures.
-                A GitHub webhook secret is not enforced by the endpoint; add signature verification
-                before using it in production.
+              <Box
+                aria-hidden="true"
+                sx={{
+                  display: "grid",
+                  placeItems: "center",
+                  width: 42,
+                  height: 42,
+                  flexShrink: 0,
+                  borderRadius: 1.5,
+                  bgcolor: "primary.main",
+                  color: "primary.contrastText",
+                }}
+              >
+                {changeDetectionMethod === "webhook" ? <BoltOutlinedIcon /> : <SyncOutlinedIcon />}
+              </Box>
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Typography
+                  id="change-detection-title"
+                  variant="h6"
+                  component="h2"
+                  sx={{ fontWeight: 700, lineHeight: 1.25 }}
+                >
+                  {changeDetectionMethod === "webhook" ? "GitHub webhook prerequisite" : "Polling setup"}
+                </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
+                  {changeDetectionMethod === "webhook"
+                    ? "Set up push notifications from GitHub to the API."
+                    : "Check for repository updates on the backend schedule."}
+                </Typography>
+              </Box>
+              {changeDetectionMethod === "webhook" ? (
+                <Chip
+                  label="Recommended"
+                  color="primary"
+                  size="small"
+                  variant="outlined"
+                  sx={{ display: { xs: "none", sm: "inline-flex" }, fontWeight: 600 }}
+                />
+              ) : null}
+            </Stack>
+          </AccordionSummary>
+          <AccordionDetails id="change-detection-content" sx={{ px: { xs: 2, sm: 2.5 }, pt: 0, pb: 2.5 }}>
+            <Stack spacing={2}>
+              <Typography variant="body2" color="text.secondary">
+                {changeDetectionMethod === "webhook"
+                  ? "Complete these steps before expecting push events to trigger analysis."
+                  : "Polling runs in the API service and does not require a GitHub webhook."}
               </Typography>
-            </Box>
+              <Stack component="ol" spacing={1.25} sx={{ m: 0, p: 0, listStyle: "none" }}>
+                {prerequisiteSteps.map((step, index) => (
+                  <Stack
+                    component="li"
+                    key={index}
+                    direction="row"
+                    spacing={1.5}
+                    sx={{
+                      p: 1.5,
+                      borderRadius: 1.5,
+                      bgcolor: "action.hover",
+                      alignItems: "flex-start",
+                    }}
+                  >
+                    <Box
+                      aria-hidden="true"
+                      sx={{
+                        display: "grid",
+                        placeItems: "center",
+                        width: 30,
+                        height: 30,
+                        flexShrink: 0,
+                        borderRadius: "50%",
+                        bgcolor: "primary.main",
+                        color: "primary.contrastText",
+                        fontWeight: 700,
+                        typography: "subtitle2",
+                      }}
+                    >
+                      {index + 1}
+                    </Box>
+                    <Box sx={{ minWidth: 0, flex: 1, pt: 0.5 }}>{step}</Box>
+                  </Stack>
+                ))}
+              </Stack>
+              <Paper
+                role="note"
+                variant="outlined"
+                sx={{
+                  display: "flex",
+                  alignItems: "flex-start",
+                  gap: 1.25,
+                  p: 1.5,
+                  borderRadius: 1.5,
+                  borderColor: "warning.main",
+                  bgcolor: "warning.light",
+                }}
+              >
+                <WarningAmberOutlinedIcon
+                  aria-hidden="true"
+                  fontSize="small"
+                  sx={{ mt: 0.125, flexShrink: 0, color: "warning.dark" }}
+                />
+                <Typography variant="caption" color="text.primary">
+                  {changeDetectionMethod === "webhook"
+                    ? "Security note: this backend does not currently verify GitHub webhook signatures. A webhook secret is not enforced by the endpoint; add signature verification before using it in production."
+                    : "Polling is currently configured on the backend, not saved by this form. The existing poll job checks the latest commit but does not yet trigger analysis."}
+                </Typography>
+              </Paper>
+            </Stack>
           </AccordionDetails>
         </Accordion>
 
@@ -220,35 +392,82 @@ export default function RepoFormView() {
           component="aside"
           variant="outlined"
           aria-labelledby="repository-details-title"
-          sx={{ gridArea: "documents", p: 2.5 }}
+          sx={{
+            gridArea: "documents",
+            p: { xs: 2, sm: 2.5 },
+            borderRadius: 2,
+            boxShadow: "0 8px 24px rgba(15, 23, 42, 0.06)",
+          }}
         >
-          <Typography
-            id="repository-details-title"
-            variant="subtitle1"
-            component="h2"
-            sx={{ fontWeight: 600 }}
-          >
-            What to prepare
-          </Typography>
-          <Stack spacing={2} sx={{ mt: 1.5 }}>
-            <Box>
-              <Typography variant="subtitle2">Repository name</Typography>
-              <Typography variant="body2" color="text.secondary">
-                Use the GitHub owner/repository format, such as octocat/hello-world.
-              </Typography>
+          <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
+            <Box
+              aria-hidden="true"
+              sx={{
+                display: "grid",
+                placeItems: "center",
+                width: 42,
+                height: 42,
+                flexShrink: 0,
+                borderRadius: 1.5,
+                bgcolor: "primary.main",
+                color: "primary.contrastText",
+              }}
+            >
+              <InfoOutlinedIcon />
             </Box>
             <Box>
-              <Typography variant="subtitle2">Repository link</Typography>
-              <Typography variant="body2" color="text.secondary">
-                Paste the repository URL, for example https://github.com/owner/repository.
+              <Typography
+                id="repository-details-title"
+                variant="h6"
+                component="h2"
+                sx={{ fontWeight: 700, lineHeight: 1.25 }}
+              >
+                What to prepare
+              </Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
+                A quick checklist before you get started
               </Typography>
             </Box>
-            <Box>
-              <Typography variant="subtitle2">Reference documents (optional)</Typography>
-              <Typography variant="body2" color="text.secondary">
-                Architecture notes, API specifications, and test plans can provide useful context.
-              </Typography>
-            </Box>
+          </Stack>
+          <Stack component="ul" spacing={1.25} sx={{ mt: 2.5, p: 0, listStyle: "none" }}>
+            {preparationItems.map((item) => (
+              <Stack
+                component="li"
+                key={item.title}
+                direction="row"
+                spacing={1.5}
+                sx={{
+                  p: 1.25,
+                  borderRadius: 1.5,
+                  bgcolor: "action.hover",
+                  alignItems: "flex-start",
+                }}
+              >
+                <Box
+                  aria-hidden="true"
+                  sx={{
+                    display: "grid",
+                    placeItems: "center",
+                    width: 34,
+                    height: 34,
+                    flexShrink: 0,
+                    borderRadius: 1,
+                    bgcolor: "background.paper",
+                    color: "primary.main",
+                  }}
+                >
+                  {item.icon}
+                </Box>
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+                    {item.title}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
+                    {item.description}
+                  </Typography>
+                </Box>
+              </Stack>
+            ))}
           </Stack>
         </Paper>
 
@@ -300,24 +519,31 @@ export default function RepoFormView() {
             />
 
             {branchLookupLoading ? (
-              <Stack direction="row" spacing={1} alignItems="center" role="status">
-                <CircularProgress size={16} />
-                <Typography variant="body2" color="text.secondary">
-                  Looking up repository branches...
-                </Typography>
-              </Stack>
+              <Alert
+                role="status"
+                severity="info"
+                variant="outlined"
+                icon={<CircularProgress size={18} />}
+                sx={{ borderRadius: 1.5 }}
+              >
+                Looking up repository branches...
+              </Alert>
             ) : null}
             {branchLookupError ? (
-              <Typography variant="body2" color="error" role="alert">
+              <Alert severity="error" variant="outlined" sx={{ borderRadius: 1.5 }}>
                 {branchLookupError}
-              </Typography>
+              </Alert>
             ) : null}
             {branchLookupComplete ? (
-              <Typography variant="body2" color="success.main" role="status">
+              <Alert
+                severity={branches.length > 0 ? "success" : "warning"}
+                variant="outlined"
+                sx={{ borderRadius: 1.5 }}
+              >
                 {branches.length > 0
                   ? `Repository verified. Found ${branches.length} ${branches.length === 1 ? "branch" : "branches"}.`
                   : "Repository verified, but no branches were returned."}
-              </Typography>
+              </Alert>
             ) : null}
 
             <TextField
@@ -344,6 +570,23 @@ export default function RepoFormView() {
                 </MenuItem>
               ))}
             </TextField>
+            <TextField
+              select
+              label="Change detection method"
+              name="change_detection_method"
+              value={changeDetectionMethod}
+              onChange={(event) => {
+                const method = event.target.value;
+                if (method === "webhook" || method === "polling") {
+                  setChangeDetectionMethod(method);
+                }
+              }}
+              fullWidth
+              helperText="Choose a setup guide. GitHub webhook is recommended for near-instant updates."
+            >
+              <MenuItem value="webhook">GitHub webhook (Recommended)</MenuItem>
+              <MenuItem value="polling">Polling (every 5 minutes)</MenuItem>
+            </TextField>
             {submitError ? (
               <Typography variant="body2" color="error" role="alert">
                 {submitError}
@@ -366,47 +609,124 @@ export default function RepoFormView() {
                   onChange={handleFileSelection}
                 />
               </Button>
-              <Typography variant="caption" color="text.secondary">
-                Optional: architecture notes, API specs, or test plans. PDF, Word, PowerPoint, text,
-                and image files are accepted.
-              </Typography>
+              <Paper
+                variant="outlined"
+                sx={{ p: 1.5, borderRadius: 1.5, bgcolor: "action.hover" }}
+              >
+                <Stack spacing={1}>
+                  <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                    <DescriptionOutlinedIcon
+                      aria-hidden="true"
+                      fontSize="small"
+                      sx={{ color: "primary.main" }}
+                    />
+                    <Box>
+                      <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+                        Optional reference documents
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        Architecture notes, API specs, or test plans can provide useful context.
+                      </Typography>
+                    </Box>
+                  </Stack>
+                  <Box
+                    role="list"
+                    aria-label="Accepted document formats"
+                    sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}
+                  >
+                    {REFERENCE_DOC_FORMATS.map((format) => (
+                      <Chip
+                        key={format}
+                        role="listitem"
+                        label={format}
+                        size="small"
+                        variant="outlined"
+                        sx={{ bgcolor: "background.paper" }}
+                      />
+                    ))}
+                  </Box>
+                </Stack>
+              </Paper>
 
               {files.length > 0 ? (
-                <Paper variant="outlined" sx={{ overflow: "hidden" }}>
-                  <Typography
-                    variant="subtitle2"
-                    sx={{ px: 2, py: 1, bgcolor: "action.hover" }}
+                <Paper variant="outlined" sx={{ overflow: "hidden", borderRadius: 1.5 }}>
+                  <Stack
+                    direction="row"
+                    spacing={1}
+                    sx={{
+                      px: 1.5,
+                      py: 1,
+                      bgcolor: "action.hover",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                    }}
                   >
-                    Attached documents ({files.length})
-                  </Typography>
-                  <List dense disablePadding aria-label="Attached documents">
-                    {files.map((file, index) => (
-                      <ListItem
+                    <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                      <Typography id="attached-documents-title" variant="subtitle2" sx={{ fontWeight: 600 }}>
+                        Attached documents
+                      </Typography>
+                      <Chip label={files.length} size="small" color="primary" />
+                    </Stack>
+                    <Button
+                      size="small"
+                      color="inherit"
+                      onClick={() => setFiles([])}
+                      aria-label="Remove all attached documents"
+                    >
+                      Clear all
+                    </Button>
+                  </Stack>
+                  <Box
+                    role="list"
+                    aria-labelledby="attached-documents-title"
+                    sx={{
+                      display: "grid",
+                      gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" },
+                      gap: 1,
+                      maxHeight: 224,
+                      overflowY: "auto",
+                      p: 1.25,
+                      alignContent: "start",
+                    }}
+                  >
+                    {files.map((file) => (
+                      <Paper
+                        role="listitem"
                         key={fileKey(file)}
-                        divider={index < files.length - 1}
-                        secondaryAction={
+                        variant="outlined"
+                        sx={{ minWidth: 0, borderRadius: 1.25 }}
+                      >
+                        <Stack
+                          direction="row"
+                          spacing={1}
+                          sx={{ minWidth: 0, px: 1, py: 0.5, alignItems: "center" }}
+                        >
+                          <AttachFileIcon
+                            aria-hidden="true"
+                            fontSize="small"
+                            sx={{ flexShrink: 0, color: "primary.main" }}
+                          />
+                          <Typography
+                            variant="body2"
+                            title={file.name}
+                            noWrap
+                            sx={{ minWidth: 0, flex: 1 }}
+                          >
+                            {file.name}
+                          </Typography>
                           <IconButton
-                            edge="end"
                             aria-label={`Remove ${file.name}`}
                             title={`Remove ${file.name}`}
                             onClick={() => removeFile(file)}
                             size="small"
+                            sx={{ flexShrink: 0 }}
                           >
                             <CancelIcon fontSize="small" />
                           </IconButton>
-                        }
-                        sx={{ py: 0.5, pr: 7 }}
-                      >
-                        <ListItemText
-                          primary={file.name}
-                          primaryTypographyProps={{
-                            variant: "body2",
-                            sx: { overflowWrap: "anywhere" },
-                          }}
-                        />
-                      </ListItem>
+                        </Stack>
+                      </Paper>
                     ))}
-                  </List>
+                  </Box>
                 </Paper>
               ) : null}
             </Stack>
@@ -441,11 +761,18 @@ export default function RepoFormView() {
         </DialogTitle>
         <DialogContent>
           <Typography id="repo-submitted-description" variant="body2" color="text.secondary">
-            {repoName} ({selectedBranch}) is ready for the next setup steps.
+            {repoName} ({selectedBranch}) is ready for the next setup steps using{" "}
+            {changeDetectionMethod === "webhook" ? "GitHub webhooks" : "polling"}.
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            This form currently displays setup guidance; it does not save the selected detection
+            method.
           </Typography>
           <List dense sx={{ mt: 1 }}>
             {[
-              "1. Configure the GitHub push webhook",
+              changeDetectionMethod === "webhook"
+                ? "1. Configure the GitHub push webhook"
+                : "1. Configure the backend polling settings",
               "2. Process optional reference documents",
               "3. Prepare the analysis",
             ].map((step) => (
@@ -468,6 +795,21 @@ export default function RepoFormView() {
           </Button>
         </DialogActions>
       </Dialog>
+      <Snackbar
+        open={duplicateFileMessage.length > 0}
+        autoHideDuration={3500}
+        onClose={() => setDuplicateFileMessage("")}
+        anchorOrigin={{ vertical: "top", horizontal: "right" }}
+      >
+        <Alert
+          onClose={() => setDuplicateFileMessage("")}
+          severity="warning"
+          variant="filled"
+          sx={{ width: "100%", borderRadius: 2, boxShadow: 3 }}
+        >
+          {duplicateFileMessage}
+        </Alert>
+      </Snackbar>
     </>
   );
 }
