@@ -13,7 +13,7 @@ else:
     raise RuntimeError("MEDIUM_ANALYSIS_RUNNER must be 'langchain' or 'sandbox'")
 
 from regression_agents.model_provider import ANTHROPIC_LOW_MODEL, anthropic_client
-from regression_agents.nodes import analyze_changed_files
+from regression_agents.nodes import analyze_changed_files_anthropic
 from regression_agents.state import RegressionState
 
 
@@ -92,7 +92,7 @@ async def high_analysis(state: RegressionState) -> dict:
 
 graph_builder = StateGraph[RegressionState, None, RegressionState, RegressionState](RegressionState)
 
-graph_builder.add_node("analyze_changed_files", analyze_changed_files)
+graph_builder.add_node("analyze_changed_files", analyze_changed_files_anthropic)
 graph_builder.add_node("low_analysis", low_analysis)
 graph_builder.add_node("medium_analysis", medium_analysis)
 graph_builder.add_node("high_analysis", high_analysis)
