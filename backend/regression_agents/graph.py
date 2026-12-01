@@ -1,8 +1,15 @@
 import json
 
+from config.analysis import MEDIUM_ANALYSIS_RUNNER
 from langgraph.graph import END, START, StateGraph
-from services.sandbox_service import run_medium_analysis
 from prompts.low_analysis import LOW_ANALYSIS_PROMPT
+
+if MEDIUM_ANALYSIS_RUNNER == "langchain":
+    from services.file_search_service import run_medium_analysis
+elif MEDIUM_ANALYSIS_RUNNER == "sandbox":
+    from services.sandbox_service import run_medium_analysis
+else:
+    raise RuntimeError("MEDIUM_ANALYSIS_RUNNER must be 'langchain' or 'sandbox'")
 
 from regression_agents.nodes import _client, analyze_changed_files
 from regression_agents.state import RegressionState
