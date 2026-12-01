@@ -11,7 +11,8 @@ elif MEDIUM_ANALYSIS_RUNNER == "sandbox":
 else:
     raise RuntimeError("MEDIUM_ANALYSIS_RUNNER must be 'langchain' or 'sandbox'")
 
-from regression_agents.nodes import _client, analyze_changed_files
+from regression_agents.model_provider import ANTHROPIC_MODEL, anthropic_client
+from regression_agents.nodes import analyze_changed_files
 from regression_agents.state import RegressionState
 
 
@@ -34,13 +35,15 @@ async def low_analysis(state: RegressionState) -> dict:
     prompt = LOW_ANALYSIS_PROMPT.replace("{change_summary}", state["change_summary"]).replace(
         "{changed_files}", str(changes)
     )
-    response = await _client.chat.completions.create(
-        model="openai/gpt-6-luna",
+    response = await anthropic_client.messages.create(
+        model=ANTHROPIC_MODEL,
+        max_tokens=4096,
+        system=prompt,
         messages=[
-            {"role": "system", "content": prompt},
+            {"role": "user", "content": "Return the regression risks JSON."},
         ],
     )
-    result = json.loads(response.choices[0].message.content)
+    result = json.loads(response.content[0].text)
     return {
         "regression_risks": result["regression_risks"],
     }
