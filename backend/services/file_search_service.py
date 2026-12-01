@@ -1,13 +1,11 @@
-import os
 from pathlib import Path
 
 from langchain.agents import create_agent
 from langchain.agents.middleware import FilesystemFileSearchMiddleware
 from langchain_core.tools import tool
-from langchain_openai import ChatOpenAI
 from prompts.medium_analysis import MEDIUM_ANALYSIS_PROMPT
 from pydantic import BaseModel
-from regression_agents.model_provider import LOW_MEDIUM_MODEL
+from regression_agents.model_provider import anthropic_chat_model
 
 _MAX_READ_BYTES = 10 * 1024 * 1024
 
@@ -71,13 +69,8 @@ Repository inspection guidelines:
 - Return valid JSON matching the requested output format.
 """
 
-    model = ChatOpenAI(
-        model=LOW_MEDIUM_MODEL,
-        api_key=os.environ["OPENROUTER_API_KEY"],
-        base_url="https://openrouter.ai/api/v1",
-    )
     agent = create_agent(
-        model=model,
+        model=anthropic_chat_model,
         tools=[_read_file_tool(repo_path)],
         system_prompt=instructions,
         middleware=[FilesystemFileSearchMiddleware(root_path=str(repo_path))],
