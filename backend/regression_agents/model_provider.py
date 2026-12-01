@@ -17,6 +17,7 @@ openrouter_client = AsyncOpenAI(
 LOW_MEDIUM_MODEL = "openai/gpt-6-luna"
 
 ANTHROPIC_MODEL = "claude-sonnet-5-5"
+ANTHROPIC_LOW_MODEL = "claude-haiku-5-5"
 
 anthropic_client = AsyncAnthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
 
