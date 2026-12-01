@@ -24,6 +24,9 @@ class PollScheduler:
             )
             repository = result.scalar_one_or_none()
             if repository:
-                await self.repository_monitor_service.monitor_repository(repository.name)
+                self.repository_monitor_service.db = session
+                await self.repository_monitor_service.initialize_checkpoint(
+                    repository.name, repository.branch
+                )
 
 scheduler = AsyncIOScheduler()

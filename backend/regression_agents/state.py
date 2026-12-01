@@ -19,3 +19,5 @@ class RegressionState(TypedDict):
     regression_risks: list[RegressionRisk]
     security_risks: list[str]
     analysis_level: Literal['high', 'medium', 'low']
+    repository_path: str
+    latest_commit_sha:str

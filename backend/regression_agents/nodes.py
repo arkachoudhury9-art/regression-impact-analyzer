@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 from openai import AsyncOpenAI
 from prompts.analyze_file_change import ANALYZE_CHANGED_FILES_PROMPT
 
-from agents.state import RegressionState
+from regression_agents.state import RegressionState
 
 load_dotenv(BACKEND_ENV_PATH)
 

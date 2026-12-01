@@ -5,9 +5,9 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from agents.graph import graph
-from agents.state import ChangedFile, RegressionState
 from models.change import Change
+from regression_agents.graph import graph
+from regression_agents.state import ChangedFile, RegressionState
 
 from services.github_service import GithubService
 
@@ -46,6 +46,8 @@ class AnalysisService:
             "regression_risks": [],
             "security_risks": [],
             "analysis_level": "low",
+            "repository_path": snapshot_dir,
+            "latest_commit_sha": latest.commit_sha,
         }
         result = await graph.ainvoke(state)
         return {
