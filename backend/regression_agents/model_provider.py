@@ -23,4 +23,5 @@ anthropic_client = AsyncAnthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
 anthropic_chat_model = ChatAnthropic(
     model=ANTHROPIC_MODEL,
     async_client=anthropic_client,
+    streaming=True,
 )
