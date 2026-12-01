@@ -63,6 +63,13 @@ class GithubService:
             raise HTTPException(status_code=response.status_code, detail=response.text)
         return response.content
 
+    async def get_parent_commit_sha(self, repo_name: str, commit_sha: str) -> str | None:
+        payload = await self._get(f"/repos/{repo_name}/commits/{commit_sha}")
+        parents = payload.get("parents") or []
+        if not parents:
+            return None
+        return parents[0]["sha"]
+
     async def get_latest_commit_sha(self, repo_name: str, branch: str = "main") -> str:
         response = await self.client.get(
             f"/repos/{repo_name}/commits",

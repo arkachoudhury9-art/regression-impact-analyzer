@@ -28,7 +28,7 @@ async def lifespan(app: FastAPI) :
         repository_monitor_service = RepositoryMonitorService(GithubService(), db)
         await repository_monitor_service.initialize_checkpoint(github.REPOSITORY_NAME, github.REPOSITORY_BRANCH)
         poll_scheduler = PollScheduler(repository_monitor_service)
-        scheduler.add_job(poll_scheduler.poll, "interval", seconds=10,max_instances=1,coalesce=True,replace_existing=True)
+        scheduler.add_job(poll_scheduler.poll, "interval", seconds=900,max_instances=1,coalesce=True,replace_existing=True)
         scheduler.start()
     await mongodb.connect()
     try:

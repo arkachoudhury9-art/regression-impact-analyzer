@@ -1,10 +1,11 @@
 import json
 
 from langgraph.graph import END, START, StateGraph
+from services.sandbox_service import run_medium_analysis
 from prompts.low_analysis import LOW_ANALYSIS_PROMPT
 
-from agents.nodes import _client, analyze_changed_files
-from agents.state import RegressionState
+from regression_agents.nodes import _client, analyze_changed_files
+from regression_agents.state import RegressionState
 
 
 def route_analysis(state: RegressionState) -> str:
@@ -38,7 +39,28 @@ async def low_analysis(state: RegressionState) -> dict:
     }
 
 async def medium_analysis(state: RegressionState) -> dict:
-    return {}
+
+    changes = [
+        {
+            "file_path": file["file_path"],
+            "diff_content": file["diff_content"],
+        }
+        for file in state["changed_files"]
+    ]
+
+    context = (
+        f"Change summary:\n{state['change_summary']}\n\n"
+        f"Changed files:\n{json.dumps(changes, indent=2)}"
+    )
+
+    regression_risks = await run_medium_analysis(
+        repository_path=state["repository_path"],
+        context=context,
+    )
+
+    return {
+        "regression_risks": regression_risks,
+    }
 
 async def high_analysis(state: RegressionState) -> dict:
     return {}

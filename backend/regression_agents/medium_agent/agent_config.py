@@ -1,0 +1,58 @@
+from pathlib import Path
+
+from agents import OpenAIChatCompletionsModel
+from agents.sandbox import SandboxAgent
+from prompts.medium_analysis import MEDIUM_ANALYSIS_PROMPT
+
+from regression_agents.medium_agent.manifest import build_medium_agent_manifest
+from regression_agents.model_provider import LOW_MEDIUM_MODEL, openrouter_client
+
+
+def create_medium_agent(
+    repository_path: str,
+    context: str,
+) -> SandboxAgent:
+
+    repo_path = Path(repository_path).resolve()
+
+    if not repo_path.is_dir():
+        raise ValueError(f"Repository snapshot not found: {repo_path}")
+
+    model = OpenAIChatCompletionsModel(
+        model=LOW_MEDIUM_MODEL,
+        openai_client=openrouter_client,
+    )
+
+    # 3. Populate the existing analysis prompt
+    instructions = MEDIUM_ANALYSIS_PROMPT.replace(
+        "{context}",
+        context,
+    )
+
+    # 4. Add repository inspection instructions
+    instructions += """
+
+Repository inspection guidelines:
+
+- The repository is available under the repo/ directory.
+- Explore the repository before identifying regression risks.
+- Inspect relevant files, functions, classes and dependencies.
+- Trace references to understand the impact of changes.
+- Use shell and filesystem capabilities for repository inspection.
+- Do not modify, delete or create repository source files.
+- Do not execute application code, builds or tests.
+- Do not perform security analysis.
+- Base every identified risk on evidence from the repository.
+- If evidence is insufficient, indicate that further investigation is required.
+- Return valid JSON matching the requested output format.
+"""
+
+    # 5. Create the sandbox-enabled agent
+    agent = SandboxAgent(
+        name="Medium Regression Analysis Agent",
+        model=model,
+        instructions=instructions,
+        default_manifest=build_medium_agent_manifest(repo_path),
+    )
+
+    return agent
