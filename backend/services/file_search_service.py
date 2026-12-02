@@ -5,7 +5,7 @@ from langchain.agents.middleware import FilesystemFileSearchMiddleware
 from langchain_core.tools import tool
 from prompts.medium_analysis import MEDIUM_ANALYSIS_PROMPT
 from pydantic import BaseModel
-from regression_agents.model_provider import anthropic_chat_model
+from regression_agents.model_provider import openrouter_chat_model
 
 _MAX_READ_BYTES = 10 * 1024 * 1024
 
@@ -70,7 +70,7 @@ Repository inspection guidelines:
 """
 
     agent = create_agent(
-        model=anthropic_chat_model,
+        model=openrouter_chat_model,
         tools=[_read_file_tool(repo_path)],
         system_prompt=instructions,
         middleware=[FilesystemFileSearchMiddleware(root_path=str(repo_path))],
