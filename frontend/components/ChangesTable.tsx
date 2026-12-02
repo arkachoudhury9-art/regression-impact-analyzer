@@ -69,9 +69,10 @@ function compareChanges(a: Change, b: Change, key: SortKey): number {
 type ChangesTableProps = {
   changes: Change[];
   loading: boolean;
+  repositoryId?: number;
 };
 
-export default function ChangesTable({ changes, loading }: ChangesTableProps) {
+export default function ChangesTable({ changes, loading, repositoryId }: ChangesTableProps) {
   const [search, setSearch] = useState("");
   const [criticalityFilter, setCriticalityFilter] = useState<CriticalityFilter>("all");
   const [sortKey, setSortKey] = useState<SortKey>("criticality");
@@ -89,7 +90,9 @@ export default function ChangesTable({ changes, loading }: ChangesTableProps) {
 
   const generateAnalysis = () => {
     storeChangeIds(selectedChangeIds);
-    router.push("/analysis");
+    const analysisUrl =
+      repositoryId === undefined ? "/analysis" : `/analysis?repository_id=${repositoryId}`;
+    router.push(analysisUrl);
   };
 
   const toggleSelected = (id: number) => {

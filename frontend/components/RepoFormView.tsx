@@ -26,8 +26,6 @@ import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import IconButton from "@mui/material/IconButton";
-import List from "@mui/material/List";
-import ListItem from "@mui/material/ListItem";
 import MenuItem from "@mui/material/MenuItem";
 import Paper from "@mui/material/Paper";
 import Snackbar from "@mui/material/Snackbar";
@@ -37,16 +35,10 @@ import Typography from "@mui/material/Typography";
 import { useRouter } from "next/navigation";
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { fetchRepositoryBranches } from "../lib/github";
+import { setupRepository } from "../lib/repositories";
 
-const REFERENCE_DOC_ACCEPT = ".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.xlsm,.txt,image/*";
-const REFERENCE_DOC_FORMATS = [
-  "PDF",
-  "Word (.doc, .docx)",
-  "Excel (.xls, .xlsx, .xlsm)",
-  "PowerPoint (.ppt, .pptx)",
-  "Text (.txt)",
-  "Images",
-];
+const REFERENCE_DOC_ACCEPT = ".pdf,.doc,.docx,.md";
+const REFERENCE_DOC_FORMATS = ["PDF (.pdf)", "Word (.doc, .docx)", "Markdown (.md)"];
 
 type ChangeDetectionMethod = "webhook" | "polling";
 
@@ -66,9 +58,11 @@ export default function RepoFormView() {
   const [branchLookupError, setBranchLookupError] = useState("");
   const [branchLookupComplete, setBranchLookupComplete] = useState(false);
   const [submitError, setSubmitError] = useState("");
+  const [submitLoading, setSubmitLoading] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [duplicateFileMessage, setDuplicateFileMessage] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [submittedRepositoryId, setSubmittedRepositoryId] = useState<number | null>(null);
 
   function handleRepositoryUrlChange(value: string) {
     setRepoLink(value);
@@ -140,14 +134,29 @@ export default function RepoFormView() {
     setFiles((currentFiles) => currentFiles.filter((file) => fileKey(file) !== keyToRemove));
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitLoading) {
+      return;
+    }
     if (!selectedBranch || !branches.includes(selectedBranch)) {
       setSubmitError("Wait for the GitHub lookup to finish and select a branch before submitting.");
       return;
     }
     setSubmitError("");
-    setDialogOpen(true);
+    setSubmitLoading(true);
+    try {
+      const result = await setupRepository(repoLink.trim(), selectedBranch, files);
+      setRepoName(result.repository_name);
+      setSubmittedRepositoryId(result.repository_id);
+      setDialogOpen(true);
+    } catch (error) {
+      setSubmitError(
+        error instanceof Error ? error.message : "Repository setup failed. Please try again.",
+      );
+    } finally {
+      setSubmitLoading(false);
+    }
   }
 
   const preparationItems = [
@@ -176,7 +185,7 @@ export default function RepoFormView() {
       icon: <DescriptionOutlinedIcon fontSize="small" />,
       title: "Reference documents (optional)",
       description:
-        "Architecture notes, API specifications, or test plans can help provide context. PDF, Office, text, and image files are accepted.",
+        "Architecture notes, API specifications, or test plans can provide context. PDF, Word, and Markdown files are accepted.",
     },
   ];
 
@@ -499,6 +508,7 @@ export default function RepoFormView() {
               onChange={(event) => setRepoName(event.target.value)}
               required
               fullWidth
+              disabled={submitLoading}
               autoComplete="organization"
               placeholder="owner/repository"
               helperText="Use the GitHub owner/repository format."
@@ -512,7 +522,7 @@ export default function RepoFormView() {
               onBlur={handleRepositoryUrlBlur}
               required
               fullWidth
-              disabled={branchLookupLoading}
+              disabled={branchLookupLoading || submitLoading}
               placeholder="https://github.com/owner/repository"
               helperText="Only GitHub.com repository URLs are supported. Click outside this field to load branches."
               sx={{ "& .MuiFormHelperText-root": { minHeight: "1.25em" } }}
@@ -557,7 +567,7 @@ export default function RepoFormView() {
               }}
               required
               fullWidth
-              disabled={branches.length === 0 || branchLookupLoading}
+              disabled={branches.length === 0 || branchLookupLoading || submitLoading}
               helperText={
                 branches.length > 0
                   ? "Choose the branch to analyze."
@@ -582,15 +592,16 @@ export default function RepoFormView() {
                 }
               }}
               fullWidth
+              disabled={submitLoading}
               helperText="Choose a setup guide. GitHub webhook is recommended for near-instant updates."
             >
               <MenuItem value="webhook">GitHub webhook (Recommended)</MenuItem>
               <MenuItem value="polling">Polling (every 5 minutes)</MenuItem>
             </TextField>
             {submitError ? (
-              <Typography variant="body2" color="error" role="alert">
+              <Alert severity="error" variant="outlined" role="alert" sx={{ borderRadius: 1.5 }}>
                 {submitError}
-              </Typography>
+              </Alert>
             ) : null}
 
             <Stack spacing={1.5}>
@@ -598,6 +609,7 @@ export default function RepoFormView() {
                 component="label"
                 variant="outlined"
                 startIcon={<AttachFileIcon />}
+                disabled={submitLoading}
                 sx={{ alignSelf: "flex-start" }}
               >
                 Add reference documents
@@ -670,6 +682,7 @@ export default function RepoFormView() {
                     <Button
                       size="small"
                       color="inherit"
+                      disabled={submitLoading}
                       onClick={() => setFiles([])}
                       aria-label="Remove all attached documents"
                     >
@@ -718,6 +731,7 @@ export default function RepoFormView() {
                             aria-label={`Remove ${file.name}`}
                             title={`Remove ${file.name}`}
                             onClick={() => removeFile(file)}
+                            disabled={submitLoading}
                             size="small"
                             sx={{ flexShrink: 0 }}
                           >
@@ -736,9 +750,10 @@ export default function RepoFormView() {
               variant="contained"
               size="large"
               sx={{ alignSelf: "center", width: "fit-content" }}
-              disabled={branchLookupLoading}
+              disabled={branchLookupLoading || submitLoading}
+              startIcon={submitLoading ? <CircularProgress size={18} color="inherit" /> : undefined}
             >
-              Submit repository information
+              {submitLoading ? "Setting up repository..." : "Submit repository information"}
             </Button>
           </Stack>
         </Paper>
@@ -751,45 +766,150 @@ export default function RepoFormView() {
         aria-describedby="repo-submitted-description"
         fullWidth
         maxWidth="sm"
+        sx={{ "& .MuiDialog-paper": { borderRadius: 3 } }}
       >
         <DialogTitle
           id="repo-submitted-title"
-          sx={{ display: "flex", gap: 1, alignItems: "center" }}
+          sx={{ px: { xs: 2.5, sm: 3 }, pt: 3, pb: 1.5 }}
         >
-          <CheckCircleOutlineIcon color="success" />
-          Repository information submitted successfully
+          <Stack direction="row" spacing={1.75} sx={{ alignItems: "center" }}>
+            <Box
+              aria-hidden="true"
+              sx={{
+                display: "grid",
+                placeItems: "center",
+                width: 48,
+                height: 48,
+                flexShrink: 0,
+                borderRadius: 2,
+                bgcolor: "success.light",
+                color: "success.dark",
+              }}
+            >
+              <CheckCircleOutlineIcon />
+            </Box>
+            <Box>
+              <Typography variant="h6" component="h2" sx={{ fontWeight: 700, lineHeight: 1.25 }}>
+                Repository setup is complete
+              </Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.4 }}>
+                Your repository was initialized successfully.
+              </Typography>
+            </Box>
+          </Stack>
         </DialogTitle>
-        <DialogContent>
-          <Typography id="repo-submitted-description" variant="body2" color="text.secondary">
-            {repoName} ({selectedBranch}) is ready for the next setup steps using{" "}
-            {changeDetectionMethod === "webhook" ? "GitHub webhooks" : "polling"}.
-          </Typography>
-          <Typography variant="caption" color="text.secondary">
-            This form currently displays setup guidance; it does not save the selected detection
-            method.
-          </Typography>
-          <List dense sx={{ mt: 1 }}>
-            {[
-              changeDetectionMethod === "webhook"
-                ? "1. Configure the GitHub push webhook"
-                : "1. Configure the backend polling settings",
-              "2. Process optional reference documents",
-              "3. Prepare the analysis",
-            ].map((step) => (
-              <ListItem key={step} disableGutters>
-                <Typography variant="body2">{step}</Typography>
-              </ListItem>
-            ))}
-          </List>
+        <DialogContent sx={{ px: { xs: 2.5, sm: 3 }, pt: 1, pb: 2.5 }}>
+          <Stack spacing={2.25}>
+            <Typography id="repo-submitted-description" variant="body2" color="text.secondary">
+              Review the repository details and what to do next.
+            </Typography>
+            <Paper
+              variant="outlined"
+              sx={{ p: 2, borderRadius: 2, bgcolor: "action.hover" }}
+            >
+              <Stack spacing={1.5}>
+                <Box>
+                  <Typography variant="caption" color="text.secondary">
+                    REPOSITORY
+                  </Typography>
+                  <Typography
+                    variant="subtitle1"
+                    sx={{ fontWeight: 700, overflowWrap: "anywhere", mt: 0.25 }}
+                  >
+                    {repoName}
+                  </Typography>
+                </Box>
+                <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
+                  <Chip
+                    icon={<AccountTreeOutlinedIcon />}
+                    label={selectedBranch}
+                    size="small"
+                    variant="outlined"
+                    sx={{ bgcolor: "background.paper", maxWidth: "100%" }}
+                  />
+                  <Chip
+                    icon={<DescriptionOutlinedIcon />}
+                    label={`${files.length} reference ${files.length === 1 ? "document" : "documents"}`}
+                    size="small"
+                    variant="outlined"
+                    sx={{ bgcolor: "background.paper" }}
+                  />
+                  <Chip
+                    icon={<BoltOutlinedIcon />}
+                    label={changeDetectionMethod === "webhook" ? "Webhook guide" : "Polling guide"}
+                    size="small"
+                    variant="outlined"
+                    sx={{ bgcolor: "background.paper" }}
+                  />
+                </Box>
+              </Stack>
+            </Paper>
+            <Alert severity="info" variant="outlined" sx={{ borderRadius: 1.5 }}>
+              The change-detection choice is guidance only; configure it separately to enable
+              automatic updates.
+            </Alert>
+            <Box>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
+                Next steps
+              </Typography>
+              <Stack component="ol" spacing={1} sx={{ m: 0, p: 0, listStyle: "none" }}>
+                {[
+                  changeDetectionMethod === "webhook"
+                    ? "Configure the GitHub push webhook"
+                    : "Configure backend polling for this repository",
+                  "Review the changes detected for this repository",
+                  "Select changes to prepare an analysis",
+                ].map((step, index) => (
+                  <Stack
+                    component="li"
+                    key={step}
+                    direction="row"
+                    spacing={1.25}
+                    sx={{
+                      alignItems: "center",
+                      p: 1.25,
+                      borderRadius: 1.5,
+                      bgcolor: "action.hover",
+                    }}
+                  >
+                    <Box
+                      aria-hidden="true"
+                      sx={{
+                        display: "grid",
+                        placeItems: "center",
+                        width: 28,
+                        height: 28,
+                        flexShrink: 0,
+                        borderRadius: "50%",
+                        bgcolor: "primary.main",
+                        color: "primary.contrastText",
+                        typography: "subtitle2",
+                        fontWeight: 700,
+                      }}
+                    >
+                      {index + 1}
+                    </Box>
+                    <Typography variant="body2">{step}</Typography>
+                  </Stack>
+                ))}
+              </Stack>
+            </Box>
+          </Stack>
         </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5 }}>
-          <Button onClick={() => setDialogOpen(false)} color="inherit">
+        <DialogActions sx={{ px: { xs: 2.5, sm: 3 }, pb: 2.5, gap: 1 }}>
+          <Button onClick={() => setDialogOpen(false)} color="inherit" sx={{ borderRadius: 1.5 }}>
             Close
           </Button>
           <Button
             variant="contained"
             endIcon={<ArrowForwardIcon />}
-            onClick={() => router.push("/")}
+            disabled={submittedRepositoryId === null}
+            sx={{ borderRadius: 1.5, px: 2 }}
+            onClick={() => {
+              if (submittedRepositoryId !== null) {
+                router.push(`/?repository_id=${submittedRepositoryId}`);
+              }
+            }}
           >
             Continue to dashboard
           </Button>

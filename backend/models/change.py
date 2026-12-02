@@ -2,7 +2,7 @@ from datetime import datetime
 from enum import Enum
 
 from db.database import Base
-from sqlalchemy import JSON, DateTime, ForeignKey, String, UniqueConstraint
+from sqlalchemy import JSON, DateTime, ForeignKey, LargeBinary, String, UniqueConstraint
 from sqlalchemy import Enum as SqlEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -23,7 +23,24 @@ class Repository(Base):
     checkpoint_sha: Mapped[str | None] = mapped_column(String)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
     changes: Mapped[list["Change"]] = relationship(back_populates="repository")
+    documents: Mapped[list["Document"]] = relationship(
+        back_populates="repository",
+        cascade="all, delete-orphan",
+    )
     __table_args__ = (UniqueConstraint("name", "branch", name="uix_name_branch"),)
+
+
+class Document(Base):
+    __tablename__ = "documents"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    source: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    file_name: Mapped[str] = mapped_column(String, nullable=False)
+    content_type: Mapped[str | None] = mapped_column(String)
+    repository_id: Mapped[int] = mapped_column(ForeignKey("repositories.id"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    repository: Mapped["Repository"] = relationship(back_populates="documents")
+
 
 class Change(Base):
     __tablename__ = "changes"

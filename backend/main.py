@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from routes.analysis import router as analysis_router
 from routes.change import router as change_router
 from routes.github import router as github_router
+from routes.repository import router as repository_router
 from routes.webhook import router as webhook_router
 from services.github_service import GithubService
 from services.poll_scheduler import PollScheduler, scheduler
@@ -60,4 +61,5 @@ def health() -> dict[str, object]:
 app.include_router(webhook_router)
 app.include_router(change_router)
 app.include_router(github_router)
+app.include_router(repository_router)
 app.include_router(analysis_router)
