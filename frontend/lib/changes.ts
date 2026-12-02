@@ -33,8 +33,14 @@ export function formatCategory(category: string | null): string {
   );
 }
 
-export async function fetchChanges(signal?: AbortSignal): Promise<Change[]> {
-  const response = await fetch(`${API_URL}/change/`, { signal });
+export async function fetchChanges(
+  repositoryId?: number,
+  signal?: AbortSignal,
+): Promise<Change[]> {
+  const query = repositoryId === undefined
+    ? ""
+    : `?${new URLSearchParams({ repository_id: String(repositoryId) }).toString()}`;
+  const response = await fetch(`${API_URL}/change/${query}`, { signal });
   if (!response.ok) {
     throw new Error(`Changes API returned ${response.status}`);
   }

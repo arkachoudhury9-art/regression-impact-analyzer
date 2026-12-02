@@ -1,12 +1,77 @@
 import asyncio
+import re
+from pathlib import Path
+from urllib.parse import urlsplit
 
-from models.change import Change, Repository
+from fastapi import HTTPException, UploadFile
+from models.change import Change, Document, Repository
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from services.change_category_service import ChangeCategoryService
 from services.github_service import GithubService
 from services.helper import build_changed_files
+
+REPOSITORY_PART_PATTERN = re.compile(r"^[A-Za-z0-9_.-]+$")
+ALLOWED_DOCUMENT_EXTENSIONS = {".pdf", ".doc", ".docx", ".md"}
+
+
+def parse_github_repository_url(repository_url: str) -> str:
+    try:
+        parsed_url = urlsplit(repository_url.strip())
+        has_port = parsed_url.port is not None
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail="Enter a valid GitHub repository URL") from error
+
+    if (
+        parsed_url.scheme.lower() != "https"
+        or parsed_url.hostname is None
+        or parsed_url.hostname.lower() != "github.com"
+        or parsed_url.username is not None
+        or parsed_url.password is not None
+        or has_port
+        or parsed_url.query
+        or parsed_url.fragment
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Only HTTPS GitHub.com repository URLs are supported",
+        )
+
+    path_parts = parsed_url.path.strip("/").split("/")
+    if len(path_parts) != 2:
+        raise HTTPException(
+            status_code=400,
+            detail="Use a repository URL in the format https://github.com/owner/repository",
+        )
+
+    owner, repository = path_parts
+    if repository.lower().endswith(".git"):
+        repository = repository[:-4]
+
+    if not all(REPOSITORY_PART_PATTERN.fullmatch(part) for part in (owner, repository)):
+        raise HTTPException(status_code=400, detail="The GitHub repository URL contains an invalid owner or name")
+
+    return f"{owner}/{repository}"
+
+
+def validate_repository_setup(
+    repository_url: str,
+    documents: list[UploadFile] | None,
+) -> tuple[str, list[UploadFile]]:
+    repository_name = parse_github_repository_url(repository_url)
+    uploaded_documents = documents or []
+
+    for document in uploaded_documents:
+        extension = Path(document.filename or "").suffix.lower()
+        if extension not in ALLOWED_DOCUMENT_EXTENSIONS:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported document format for {document.filename or 'unnamed file'}. "
+                "Upload PDF, Word (.doc/.docx), or Markdown (.md) files.",
+            )
+
+    return repository_name, uploaded_documents
 
 
 class RepositoryMonitorService:
@@ -17,7 +82,12 @@ class RepositoryMonitorService:
     async def get_latest_commit_sha(self, repo_name: str, branch: str = "main") -> str:
         return await self.github_service.get_latest_commit_sha(repo_name, branch)
 
-    async def initialize_checkpoint(self, repository_name: str, branch: str = "main"):
+    async def initialize_checkpoint(
+        self,
+        repository_name: str,
+        branch: str = "main",
+        documents: list[Document] | None = None,
+    ) -> Repository:
         result = await self.db.execute(
             select(Repository).where(
                 Repository.name == repository_name,
@@ -37,6 +107,9 @@ class RepositoryMonitorService:
             await self.db.commit()
             await self.db.refresh(repository)
             await self._store_commit_if_missing(repository, latest_commit_sha)
+            self._attach_documents(repository, documents)
+            if documents:
+                await self.db.commit()
             return repository
 
         latest_commit_sha, commit_shas = await self.check_repository(repository)
@@ -48,9 +121,19 @@ class RepositoryMonitorService:
                 await self._store_commit_if_missing(repository, commit_sha)
         repository.latest_commit_sha = latest_commit_sha
         repository.checkpoint_sha = latest_commit_sha
+        self._attach_documents(repository, documents)
         await self.db.commit()
         await self.db.refresh(repository)
         return repository
+
+    def _attach_documents(
+        self,
+        repository: Repository,
+        documents: list[Document] | None,
+    ) -> None:
+        for document in documents or []:
+            document.repository = repository
+            self.db.add(document)
 
     async def check_repository(
         self, repository: Repository

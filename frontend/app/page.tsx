@@ -20,12 +20,13 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [repositoryId, setRepositoryId] = useState<number | undefined>();
 
-  const loadChanges = useCallback(async (signal?: AbortSignal) => {
+  const loadChanges = useCallback(async (signal?: AbortSignal, targetRepositoryId?: number) => {
     setLoading(true);
     setError(null);
     try {
-      setChanges(await fetchChanges(signal));
+      setChanges(await fetchChanges(targetRepositoryId, signal));
       setLastUpdated(new Date());
     } catch (err) {
       if (signal?.aborted) {
@@ -37,8 +38,16 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
+    const rawRepositoryId = new URLSearchParams(window.location.search).get("repository_id");
+    const parsedRepositoryId = rawRepositoryId === null ? NaN : Number(rawRepositoryId);
+    const selectedRepositoryId =
+      Number.isSafeInteger(parsedRepositoryId) && parsedRepositoryId > 0
+        ? parsedRepositoryId
+        : undefined;
+    setRepositoryId(selectedRepositoryId);
+
     const controller = new AbortController();
-    void loadChanges(controller.signal);
+    void loadChanges(controller.signal, selectedRepositoryId);
     return () => controller.abort();
   }, [loadChanges]);
 
@@ -70,7 +79,7 @@ export default function Home() {
               <Button
                 variant="outlined"
                 startIcon={<RefreshIcon />}
-                onClick={() => void loadChanges()}
+                onClick={() => void loadChanges(undefined, repositoryId)}
                 disabled={loading}
               >
                 Refresh
@@ -82,7 +91,11 @@ export default function Home() {
             <Alert
               severity="error"
               action={
-                <Button color="inherit" size="small" onClick={() => void loadChanges()}>
+                <Button
+                  color="inherit"
+                  size="small"
+                  onClick={() => void loadChanges(undefined, repositoryId)}
+                >
                   Retry
                 </Button>
               }
@@ -92,7 +105,7 @@ export default function Home() {
           ) : null}
 
           <SummaryCards changes={changes} loading={loading} />
-          <ChangesTable changes={changes} loading={loading} />
+          <ChangesTable changes={changes} loading={loading} repositoryId={repositoryId} />
         </Stack>
       </Container>
     </Box>

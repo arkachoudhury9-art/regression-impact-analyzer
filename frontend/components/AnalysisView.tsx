@@ -17,7 +17,7 @@ import CircularProgress from "@mui/material/CircularProgress";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { type AnalysisResponse, type ChangedFile, readStoredChangeIds, requestAnalysis } from "../lib/analysis";
 import { type Criticality, CRITICALITY_RANK } from "../lib/changes";
@@ -76,6 +76,14 @@ function highestCriticality(files: ChangedFile[]): Criticality | null {
 
 function fileCountLabel(count: number): string {
   return count === 1 ? "1 file" : `${count} files`;
+}
+
+function getChangesDashboardUrl(): string {
+  const rawRepositoryId = new URLSearchParams(window.location.search).get("repository_id");
+  const repositoryId = rawRepositoryId === null ? NaN : Number(rawRepositoryId);
+  return Number.isSafeInteger(repositoryId) && repositoryId > 0
+    ? `/?repository_id=${repositoryId}`
+    : "/";
 }
 
 function AnalysisResult({ analysis }: { analysis: AnalysisResponse }) {
@@ -253,6 +261,7 @@ function AnalysisResult({ analysis }: { analysis: AnalysisResponse }) {
 }
 
 export default function AnalysisView() {
+  const router = useRouter();
   const [changeIds, setChangeIds] = useState<number[] | null>(null);
   const [state, setState] = useState<RequestState>("requesting");
   const [error, setError] = useState<string | null>(null);
@@ -297,7 +306,11 @@ export default function AnalysisView() {
   return (
     <Stack spacing={3}>
       <Box>
-        <Button component={Link} href="/" startIcon={<ArrowBackIcon />} sx={{ ml: -1, mb: 1 }}>
+        <Button
+          startIcon={<ArrowBackIcon />}
+          sx={{ ml: -1, mb: 1 }}
+          onClick={() => router.push(getChangesDashboardUrl())}
+        >
           Back to changes
         </Button>
         <Typography variant="h5" component="h2" sx={{ fontWeight: 600 }}>
@@ -319,7 +332,11 @@ export default function AnalysisView() {
         <Alert
           severity="warning"
           action={
-            <Button component={Link} href="/" color="inherit" size="small">
+            <Button
+              color="inherit"
+              size="small"
+              onClick={() => router.push(getChangesDashboardUrl())}
+            >
               Select changes
             </Button>
           }
