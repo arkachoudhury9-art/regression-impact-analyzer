@@ -6,6 +6,7 @@ from typing import Protocol
 from dotenv import load_dotenv
 
 BACKEND_ENV_PATH = Path(__file__).resolve().parents[1] / ".env"
+load_dotenv(BACKEND_ENV_PATH)
 
 
 @dataclass(frozen=True)
@@ -37,7 +38,6 @@ class EnvSettingsLoader:
         self.env_path = env_path
 
     def load(self) -> Settings:
-        load_dotenv(self.env_path)
         return Settings(
             typesafe=TypeSafeSettings(
                 api_key=self._required("TYPESAFE_API_KEY"),

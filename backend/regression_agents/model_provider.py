@@ -1,11 +1,8 @@
 import os
 
-from config.settings import BACKEND_ENV_PATH
-from dotenv import load_dotenv
+import config.settings  # noqa: F401
 from langchain_openai import ChatOpenAI
 from openai import AsyncOpenAI
-
-load_dotenv(BACKEND_ENV_PATH)
 
 openrouter_client = AsyncOpenAI(
     api_key=os.environ["API_KEY"],

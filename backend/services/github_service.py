@@ -1,20 +1,17 @@
 import asyncio
 import os
-from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
+import config.settings  # noqa: F401
 import httpx
 from config.criticality import CRITICALITY_HIGH_THRESHOLD, CRITICALITY_MEDIUM_THRESHOLD
 from config.github import GITHUB_ACCEPT_HEADER, GITHUB_API_VERSION
-from dotenv import load_dotenv
 from fastapi import HTTPException
 from models.change import Criticality, Repository
 from schemas.github import GitCodeChanges, GitFileContent, GitSourceTree
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-
-load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 
 def github_headers() -> dict[str, str]:
