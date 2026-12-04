@@ -1,6 +1,7 @@
 import io
 from pathlib import Path
 
+from docx import Document as WordDocument
 from langchain_chroma import Chroma
 from langchain_core.documents import Document as LangChainDocument
 from langchain_text_splitters import RecursiveCharacterTextSplitter
@@ -37,3 +38,20 @@ class DocumentIngestionService:
                 if text.strip():
                     pages.append(LangChainDocument(page_content=text,metadata={"source":file_name,"page":page_number}))
             return pages
+        if extension == ".docx" or content_type == "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
+            doc = WordDocument(io.BytesIO(source))
+            parts = [paragraph.text for paragraph in doc.paragraphs if paragraph.text.strip()]
+            for table in doc.tables:
+                for row in table.rows:
+                    cells = []
+                    for cell in row.cells:
+                        value = cell.text.strip()
+                        if value and value not in cells:
+                            cells.append(value)
+                    if cells:
+                        parts.append(" ".join(cells))
+            text = "\n".join(parts)
+            if not text.strip():
+                return []
+            return [LangChainDocument(page_content=text,metadata={"source":file_name,"page":1})]
+        raise ValueError(f"Unsupported document type: {file_name}")
