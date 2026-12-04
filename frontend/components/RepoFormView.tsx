@@ -34,7 +34,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useRouter } from "next/navigation";
 import { useState, type ChangeEvent, type FormEvent } from "react";
-import { fetchRepositoryBranches } from "../lib/github";
+import { fetchRepositoryBranches, type RepositoryType } from "../lib/github";
 import { setupRepository } from "../lib/repositories";
 
 const REFERENCE_DOC_ACCEPT = ".pdf,.doc,.docx,.md";
@@ -50,6 +50,8 @@ export default function RepoFormView() {
   const router = useRouter();
   const [repoName, setRepoName] = useState("");
   const [repoLink, setRepoLink] = useState("");
+  const [repositoryType, setRepositoryType] = useState<RepositoryType>("public");
+  const [personalAccessToken, setPersonalAccessToken] = useState("");
   const [changeDetectionMethod, setChangeDetectionMethod] =
     useState<ChangeDetectionMethod>("webhook");
   const [branches, setBranches] = useState<string[]>([]);
@@ -74,6 +76,25 @@ export default function RepoFormView() {
     setSubmitError("");
   }
 
+  function resetBranchLookup() {
+    setBranches([]);
+    setSelectedBranch("");
+    setBranchLookupError("");
+    setBranchLookupComplete(false);
+    setSubmitError("");
+  }
+
+  function handleRepositoryTypeChange(value: string) {
+    if (value !== "public" && value !== "private") {
+      return;
+    }
+    setRepositoryType(value);
+    if (value === "public") {
+      setPersonalAccessToken("");
+    }
+    resetBranchLookup();
+  }
+
   async function handleRepositoryUrlBlur() {
     if (!repoLink.trim() || branchLookupLoading || branchLookupComplete) {
       return;
@@ -87,7 +108,11 @@ export default function RepoFormView() {
     setSubmitError("");
 
     try {
-      const result = await fetchRepositoryBranches(repoLink.trim());
+      const result = await fetchRepositoryBranches(
+        repoLink.trim(),
+        repositoryType,
+        repositoryType === "private" ? personalAccessToken.trim() : undefined,
+      );
       setRepoName(result.repository_name);
       setBranches(result.branches);
       setBranchLookupComplete(true);
@@ -146,7 +171,14 @@ export default function RepoFormView() {
     setSubmitError("");
     setSubmitLoading(true);
     try {
-      const result = await setupRepository(repoLink.trim(), selectedBranch, files);
+      const result = await setupRepository(
+        repoLink.trim(),
+        selectedBranch,
+        repositoryType,
+        personalAccessToken.trim(),
+        files,
+      );
+      setPersonalAccessToken("");
       setRepoName(result.repository_name);
       setSubmittedRepositoryId(result.repository_id);
       setDialogOpen(true);
@@ -513,6 +545,75 @@ export default function RepoFormView() {
               placeholder="owner/repository"
               helperText="Use the GitHub owner/repository format."
             />
+            <TextField
+              select
+              label="Repository type"
+              name="repository_type"
+              value={repositoryType}
+              onChange={(event) => handleRepositoryTypeChange(event.target.value)}
+              onBlur={handleRepositoryUrlBlur}
+              required
+              fullWidth
+              disabled={branchLookupLoading || submitLoading}
+              helperText="Choose whether this GitHub repository is public or private."
+            >
+              <MenuItem value="public">Public</MenuItem>
+              <MenuItem value="private">Private</MenuItem>
+            </TextField>
+            {repositoryType === "private" ? (
+              <>
+                <TextField
+                  label="Personal access token (PAT)"
+                  name="github_pat"
+                  type="password"
+                  value={personalAccessToken}
+                  onChange={(event) => {
+                    setPersonalAccessToken(event.target.value);
+                    resetBranchLookup();
+                  }}
+                  onBlur={handleRepositoryUrlBlur}
+                  required
+                  fullWidth
+                  disabled={branchLookupLoading || submitLoading}
+                  autoComplete="new-password"
+                  helperText="Required to read private repository branches and content. Encrypted before it is stored."
+                />
+                <Accordion
+                  disableGutters
+                  sx={{ borderRadius: 1.5, "&:before": { display: "none" } }}
+                >
+                  <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                      How to create a GitHub PAT
+                    </Typography>
+                  </AccordionSummary>
+                  <AccordionDetails>
+                    <Stack spacing={1}>
+                      <Typography variant="body2">
+                        Create a fine-grained token in{" "}
+                        <a
+                          href="https://github.com/settings/personal-access-tokens/new"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          GitHub settings
+                        </a>
+                        .
+                      </Typography>
+                      <Typography variant="body2">
+                        Select only the repository you want to analyze, then grant read-only{" "}
+                        <strong>Contents</strong> access. GitHub also requires read-only{" "}
+                        <strong>Metadata</strong> access.
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        The backend stores this token encrypted. Use HTTPS when deploying, keep the
+                        token private, and revoke it from GitHub settings when no longer needed.
+                      </Typography>
+                    </Stack>
+                  </AccordionDetails>
+                </Accordion>
+              </>
+            ) : null}
             <TextField
               label="Repository link"
               name="repo_link"

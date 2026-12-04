@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from schemas.github import GitHubPushWebhook
 from services.change_category_service import ChangeCategoryService
+from services.github_credentials import get_repository_token
 from services.github_service import GithubService
 from services.helper import build_changed_files
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -35,7 +36,8 @@ async def webhook(request: GitHubPushWebhook, db: Annotated[AsyncSession, Depend
         return JSONResponse(status_code=400, content={"message": "Missing head commit"})
     repo_name = request.repository.full_name
     added_modified_file_path_list = request.head_commit.added + request.head_commit.modified
-    async with GithubService() as github:
+    token = await get_repository_token(db, repo_name)
+    async with GithubService(token=token) as github:
         github_source_tree, github_code_changes, github_file_contents = await asyncio.gather(
             github.get_source_tree(repo_name, request.head_commit.id),
             github.get_code_changes(repo_name, request.before, request.head_commit.id),

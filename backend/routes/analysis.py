@@ -20,7 +20,7 @@ async def generate_analysis(db: Annotated[AsyncSession, Depends(get_db)], reques
         .options(selectinload(Change.repository), selectinload(Change.source))
     )
     changes = list(result.all())
-    result = await AnalysisService().analyze(changes)
+    result = await AnalysisService().analyze(changes, db)
     return AnalysisResponse(
         change_summary=result["change_summary"],
         regression_risks=result["regression_risks"],

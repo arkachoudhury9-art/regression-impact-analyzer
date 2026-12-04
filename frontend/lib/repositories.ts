@@ -1,4 +1,5 @@
 import { API_URL } from "./changes";
+import type { RepositoryType } from "./github";
 
 export type RepositorySetupResponse = {
   repository_id: number;
@@ -35,11 +36,17 @@ function getErrorMessage(payload: unknown, status: number): string {
 export async function setupRepository(
   repositoryUrl: string,
   branch: string,
+  repositoryType: RepositoryType,
+  token: string,
   documents: File[],
 ): Promise<RepositorySetupResponse> {
   const formData = new FormData();
   formData.append("repository_url", repositoryUrl);
   formData.append("branch", branch);
+  formData.append("repository_type", repositoryType);
+  if (repositoryType === "private") {
+    formData.append("token", token);
+  }
   documents.forEach((document) => formData.append("documents", document, document.name));
 
   const response = await fetch(`${API_URL}/repository/setup`, {
