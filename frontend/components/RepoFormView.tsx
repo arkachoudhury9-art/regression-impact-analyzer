@@ -1008,7 +1008,7 @@ export default function RepoFormView() {
             sx={{ borderRadius: 1.5, px: 2 }}
             onClick={() => {
               if (submittedRepositoryId !== null) {
-                router.push(`/?repository_id=${submittedRepositoryId}`);
+                router.push(`/dashboard?repository_id=${submittedRepositoryId}`);
               }
             }}
           >

@@ -30,9 +30,18 @@ export default function AppHeader() {
             Code change risk overview
           </Typography>
         </Box>
-        <Box sx={{ ml: "auto" }} >
+        <Box sx={{ ml: "auto" }}>
+          {/* <Button
+            variant="outlined"
+            color="inherit"
+            size="small"
+            href="/dashboard"
+            sx={{ mr: 1 }}
+          >
+            Dashboard
+          </Button> */}
           <Button variant="outlined" color="inherit" size="small" href="/repo-form">
-            Repo Form
+            Repository setup
           </Button>
         </Box>
       </Toolbar>
