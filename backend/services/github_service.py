@@ -14,22 +14,22 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
-def github_headers() -> dict[str, str]:
+def github_headers(token: str | None = None) -> dict[str, str]:
     headers = {
         "Accept": GITHUB_ACCEPT_HEADER,
         "X-GitHub-Api-Version": GITHUB_API_VERSION,
     }
-    token = (os.getenv("GITHUB_TOKEN") or "").strip()
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
+    auth_token = token if token is not None else os.getenv("GITHUB_TOKEN")
+    if auth_token and auth_token.strip():
+        headers["Authorization"] = f"Bearer {auth_token.strip()}"
     return headers
 
 
 class GithubService:
-    def __init__(self):
+    def __init__(self, token: str | None = None):
         self.client = httpx.AsyncClient(
             base_url="https://api.github.com",
-            headers=github_headers(),
+            headers=github_headers(token),
         )
 
     async def __aenter__(self):

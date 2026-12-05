@@ -1,111 +1,140 @@
-"use client";
-
-import RefreshIcon from "@mui/icons-material/Refresh";
-import Alert from "@mui/material/Alert";
+import AccountTreeOutlinedIcon from "@mui/icons-material/AccountTreeOutlined";
+import AssessmentOutlinedIcon from "@mui/icons-material/AssessmentOutlined";
+import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
+import ShieldOutlinedIcon from "@mui/icons-material/ShieldOutlined";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Container from "@mui/material/Container";
+import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { useCallback, useEffect, useState } from "react";
 import AppHeader from "../components/AppHeader";
-import ChangesTable from "../components/ChangesTable";
-import SummaryCards from "../components/SummaryCards";
-import { type Change, fetchChanges } from "../lib/changes";
 
-const timeFormatter = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
+const highlights = [
+  {
+    icon: <AccountTreeOutlinedIcon color="primary" />,
+    title: "Understand every change",
+    description: "See modified files organized by category and commit.",
+  },
+  {
+    icon: <ShieldOutlinedIcon color="primary" />,
+    title: "Spot regression risk",
+    description: "Review low, medium, and high criticality changes at a glance.",
+  },
+  {
+    icon: <AssessmentOutlinedIcon color="primary" />,
+    title: "Prepare focused analysis",
+    description: "Select changes and generate an AI-assisted risk overview.",
+  },
+];
 
 export default function Home() {
-  const [changes, setChanges] = useState<Change[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
-  const [repositoryId, setRepositoryId] = useState<number | undefined>();
-
-  const loadChanges = useCallback(async (signal?: AbortSignal, targetRepositoryId?: number) => {
-    setLoading(true);
-    setError(null);
-    try {
-      setChanges(await fetchChanges(targetRepositoryId, signal));
-      setLastUpdated(new Date());
-    } catch (err) {
-      if (signal?.aborted) {
-        return;
-      }
-      setError(err instanceof Error ? err.message : "Unknown error");
-    }
-    setLoading(false);
-  }, []);
-
-  useEffect(() => {
-    const rawRepositoryId = new URLSearchParams(window.location.search).get("repository_id");
-    const parsedRepositoryId = rawRepositoryId === null ? NaN : Number(rawRepositoryId);
-    const selectedRepositoryId =
-      Number.isSafeInteger(parsedRepositoryId) && parsedRepositoryId > 0
-        ? parsedRepositoryId
-        : undefined;
-    setRepositoryId(selectedRepositoryId);
-
-    const controller = new AbortController();
-    void loadChanges(controller.signal, selectedRepositoryId);
-    return () => controller.abort();
-  }, [loadChanges]);
-
   return (
     <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}>
       <AppHeader />
-      <Container component="main" maxWidth="xl" sx={{ py: 4 }}>
-        <Stack spacing={3}>
-          <Stack
-            direction={{ xs: "column", sm: "row" }}
-            spacing={2}
-            sx={{ justifyContent: "space-between", alignItems: { sm: "flex-end" } }}
+      <Container component="main" maxWidth="lg" sx={{ py: { xs: 5, md: 10 } }}>
+        <Stack spacing={{ xs: 5, md: 8 }}>
+          <Paper
+            variant="outlined"
+            sx={{
+              position: "relative",
+              overflow: "hidden",
+              p: { xs: 3, sm: 5, md: 7 },
+              borderRadius: 4,
+              background:
+                "linear-gradient(130deg, rgba(227,242,253,0.9) 0%, rgba(255,255,255,1) 60%)",
+            }}
           >
-            <Box>
-              <Typography variant="h5" component="h2" sx={{ fontWeight: 600 }}>
-                Code changes
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                Every changed file is classified by category and regression risk. Analyze
-                anything rated medium or high before release.
-              </Typography>
-            </Box>
-            <Stack direction="row" spacing={2} sx={{ alignItems: "center", flexShrink: 0 }}>
-              {lastUpdated ? (
-                <Typography variant="caption" color="text.secondary" aria-live="polite">
-                  Updated {timeFormatter.format(lastUpdated)}
-                </Typography>
-              ) : null}
-              <Button
-                variant="outlined"
-                startIcon={<RefreshIcon />}
-                onClick={() => void loadChanges(undefined, repositoryId)}
-                disabled={loading}
+            <Box sx={{ maxWidth: 720 }}>
+              <Typography
+                variant="overline"
+                color="primary.main"
+                sx={{ fontWeight: 700, letterSpacing: 1.5 }}
               >
-                Refresh
+                Safer releases start with clarity
+              </Typography>
+              <Typography
+                variant="h2"
+                component="h2"
+                sx={{
+                  mt: 1,
+                  fontSize: { xs: "2.25rem", sm: "3.25rem" },
+                  lineHeight: 1.1,
+                  fontWeight: 700,
+                  letterSpacing: "-0.04em",
+                }}
+              >
+                Know the impact of every code change.
+              </Typography>
+              <Typography
+                variant="h6"
+                color="text.secondary"
+                sx={{ mt: 2, maxWidth: 640, fontWeight: 400, lineHeight: 1.6 }}
+              >
+                Regression Impact Analyzer organizes repository changes, highlights potential
+                regression risks, and helps your team focus review where it matters most.
+              </Typography>
+              <Button
+                href="/repo-form"
+                variant="contained"
+                size="large"
+                endIcon={<ArrowForwardIcon />}
+                sx={{ mt: 4, px: 3, py: 1.25, borderRadius: 2 }}
+              >
+                Start here
               </Button>
-            </Stack>
-          </Stack>
+            </Box>
+          </Paper>
 
-          {error ? (
-            <Alert
-              severity="error"
-              action={
-                <Button
-                  color="inherit"
-                  size="small"
-                  onClick={() => void loadChanges(undefined, repositoryId)}
-                >
-                  Retry
-                </Button>
-              }
+          <Box>
+            <Typography variant="h5" component="h3" sx={{ mb: 1, fontWeight: 700 }}>
+              From repository to risk overview
+            </Typography>
+            <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
+              Get a useful picture of your changes in three simple steps.
+            </Typography>
+            <Box
+              sx={{
+                display: "grid",
+                gridTemplateColumns: {
+                  xs: "minmax(0, 1fr)",
+                  md: "repeat(3, minmax(0, 1fr))",
+                },
+                gap: 2,
+              }}
             >
-              Could not load changes. {error}
-            </Alert>
-          ) : null}
-
-          <SummaryCards changes={changes} loading={loading} />
-          <ChangesTable changes={changes} loading={loading} repositoryId={repositoryId} />
+              {highlights.map((highlight, index) => (
+                <Paper
+                  key={highlight.title}
+                  variant="outlined"
+                  sx={{ p: 2.5, borderRadius: 2.5, height: "100%" }}
+                >
+                  <Stack spacing={1.5}>
+                    <Stack direction="row" spacing={1.25} sx={{ alignItems: "center" }}>
+                      <Box
+                        sx={{
+                          width: 40,
+                          height: 40,
+                          display: "grid",
+                          placeItems: "center",
+                          borderRadius: 1.5,
+                          bgcolor: "primary.light",
+                        }}
+                      >
+                        {highlight.icon}
+                      </Box>
+                      <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+                        {index + 1}. {highlight.title}
+                      </Typography>
+                    </Stack>
+                    <Typography variant="body2" color="text.secondary">
+                      {highlight.description}
+                    </Typography>
+                  </Stack>
+                </Paper>
+              ))}
+            </Box>
+          </Box>
         </Stack>
       </Container>
     </Box>

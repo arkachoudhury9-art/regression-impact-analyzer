@@ -5,6 +5,8 @@ export type RepositoryBranchesResponse = {
   branches: string[];
 };
 
+export type RepositoryType = "public" | "private";
+
 function isRepositoryBranchesResponse(value: unknown): value is RepositoryBranchesResponse {
   return (
     typeof value === "object" &&
@@ -33,9 +35,20 @@ function getErrorMessage(payload: unknown, status: number): string {
   return `Could not validate the repository (HTTP ${status}).`;
 }
 
-export async function fetchRepositoryBranches(repositoryUrl: string): Promise<RepositoryBranchesResponse> {
-  const query = new URLSearchParams({ repository_url: repositoryUrl });
-  const response = await fetch(`${API_URL}/github/branches?${query.toString()}`);
+export async function fetchRepositoryBranches(
+  repositoryUrl: string,
+  repositoryType: RepositoryType,
+  token?: string,
+): Promise<RepositoryBranchesResponse> {
+  const response = await fetch(`${API_URL}/github/branches`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      repository_url: repositoryUrl,
+      repository_type: repositoryType,
+      token,
+    }),
+  });
   const payload: unknown = await response.json();
 
   if (!response.ok) {

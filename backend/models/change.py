@@ -30,6 +30,15 @@ class Repository(Base):
     __table_args__ = (UniqueConstraint("name", "branch", name="uix_name_branch"),)
 
 
+class RepositoryAccess(Base):
+    __tablename__ = "repository_access"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    repository_name: Mapped[str] = mapped_column(String, unique=True, index=True)
+    repository_type: Mapped[str] = mapped_column(String, nullable=False, default="public")
+    encrypted_token: Mapped[bytes | None] = mapped_column(LargeBinary)
+
+
 class Document(Base):
     __tablename__ = "documents"
 

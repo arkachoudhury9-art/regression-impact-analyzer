@@ -1,4 +1,8 @@
+from typing import Literal
+
 from pydantic import BaseModel
+
+RepositoryType = Literal["public", "private"]
 
 
 class RepositorySetupResponse(BaseModel):

@@ -1,4 +1,5 @@
 from pydantic import BaseModel, ConfigDict, Field
+from schemas.repository import RepositoryType
 
 
 class GitHubModel(BaseModel):
@@ -20,6 +21,12 @@ class GitHubRepository(GitHubModel):
 class RepositoryBranchesResponse(BaseModel):
     repository_name: str
     branches: list[str]
+
+
+class RepositoryBranchesRequest(BaseModel):
+    repository_url: str
+    repository_type: RepositoryType
+    token: str | None = None
 
 
 class GitHubPusher(GitHubModel):
