@@ -9,6 +9,8 @@ import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import AppHeader from "../components/AppHeader";
+import TypewriterHeading from "../components/TypewriterHeading";
+import WalkthroughCarousel from "../components/WalkthroughCarousel";
 
 const highlights = [
   {
@@ -53,19 +55,7 @@ export default function Home() {
               >
                 Safer releases start with clarity
               </Typography>
-              <Typography
-                variant="h2"
-                component="h2"
-                sx={{
-                  mt: 1,
-                  fontSize: { xs: "2.25rem", sm: "3.25rem" },
-                  lineHeight: 1.1,
-                  fontWeight: 700,
-                  letterSpacing: "-0.04em",
-                }}
-              >
-                Know the impact of every code change.
-              </Typography>
+              <TypewriterHeading />
               <Typography
                 variant="h6"
                 color="text.secondary"
@@ -85,6 +75,8 @@ export default function Home() {
               </Button>
             </Box>
           </Paper>
+
+          <WalkthroughCarousel />
 
           <Box>
             <Typography variant="h5" component="h3" sx={{ mb: 1, fontWeight: 700 }}>
