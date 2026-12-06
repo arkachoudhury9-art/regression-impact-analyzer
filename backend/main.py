@@ -27,9 +27,11 @@ async def lifespan(app: FastAPI) :
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     async with SessionLocal() as db:
-        repository_monitor_service = RepositoryMonitorService(GithubService(), db)
-        await repository_monitor_service.initialize_checkpoint(github.REPOSITORY_NAME, github.REPOSITORY_BRANCH)
-        poll_scheduler = PollScheduler(repository_monitor_service)
+        async with GithubService() as github_service:
+            await RepositoryMonitorService(github_service, db).initialize_checkpoint(
+                github.REPOSITORY_NAME, github.REPOSITORY_BRANCH
+            )
+        poll_scheduler = PollScheduler()
         scheduler.add_job(poll_scheduler.poll, "interval", seconds=900,max_instances=1,coalesce=True,replace_existing=True)
         scheduler.start()
     # await mongodb.connect()

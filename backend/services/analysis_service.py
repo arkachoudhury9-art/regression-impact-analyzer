@@ -9,12 +9,14 @@ from models.change import Change
 from regression_agents.graph import graph
 from regression_agents.state import ChangedFile, RegressionState
 
+from services.github_credentials import get_repository_token
 from services.github_service import GithubService
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
 
 class AnalysisService:
-    async def analyze(self, changes: list[Change]) -> dict:
+    async def analyze(self, changes: list[Change], db: AsyncSession) -> dict:
         changes = sorted(changes, key=lambda change: change.created_at)
         if changes:
             latest = changes[-1]
@@ -22,7 +24,8 @@ class AnalysisService:
             print(latest.commit_sha)
             print(repo_name)
             if latest.commit_sha and repo_name:
-                async with GithubService() as github:
+                token = await get_repository_token(db, repo_name)
+                async with GithubService(token=token) as github:
                     snapshot = await github.get_repository_snapshot(repo_name, latest.commit_sha)
                 snapshot_dir = Path(tempfile.gettempdir()) / "repo-snapshot" / repo_name
                 if snapshot_dir.exists():

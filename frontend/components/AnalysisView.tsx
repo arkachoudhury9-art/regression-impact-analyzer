@@ -82,8 +82,8 @@ function getChangesDashboardUrl(): string {
   const rawRepositoryId = new URLSearchParams(window.location.search).get("repository_id");
   const repositoryId = rawRepositoryId === null ? NaN : Number(rawRepositoryId);
   return Number.isSafeInteger(repositoryId) && repositoryId > 0
-    ? `/?repository_id=${repositoryId}`
-    : "/";
+    ? `/dashboard?repository_id=${repositoryId}`
+    : "/dashboard";
 }
 
 function AnalysisResult({ analysis }: { analysis: AnalysisResponse }) {
