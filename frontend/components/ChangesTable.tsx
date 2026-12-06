@@ -66,6 +66,17 @@ function compareChanges(a: Change, b: Change, key: SortKey): number {
   }
 }
 
+function getLocalDateKey(value: string): string | null {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 type ChangesTableProps = {
   changes: Change[];
   loading: boolean;
@@ -75,6 +86,8 @@ type ChangesTableProps = {
 export default function ChangesTable({ changes, loading, repositoryId }: ChangesTableProps) {
   const [search, setSearch] = useState("");
   const [criticalityFilter, setCriticalityFilter] = useState<CriticalityFilter>("all");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("criticality");
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [page, setPage] = useState(0);
@@ -113,6 +126,13 @@ export default function ChangesTable({ changes, loading, repositoryId }: Changes
       if (criticalityFilter !== "all" && change.criticality !== criticalityFilter) {
         return false;
       }
+      const detectedDate = getLocalDateKey(change.created_at);
+      if (
+        (dateFrom && (!detectedDate || detectedDate < dateFrom)) ||
+        (dateTo && (!detectedDate || detectedDate > dateTo))
+      ) {
+        return false;
+      }
       if (!query) {
         return true;
       }
@@ -126,10 +146,14 @@ export default function ChangesTable({ changes, loading, repositoryId }: Changes
         direction * compareChanges(a, b, sortKey) ||
         compareChanges(b, a, "created_at"),
     );
-  }, [changes, search, criticalityFilter, sortKey, sortDirection]);
+  }, [changes, search, criticalityFilter, dateFrom, dateTo, sortKey, sortDirection]);
 
   const pageChanges = visibleChanges.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage);
-  const hasFilters = search.trim() !== "" || criticalityFilter !== "all";
+  const allVisibleSelected =
+    visibleChanges.length > 0 && visibleChanges.every((change) => selectedIds.has(change.id));
+  const someVisibleSelected = visibleChanges.some((change) => selectedIds.has(change.id));
+  const hasFilters =
+    search.trim() !== "" || criticalityFilter !== "all" || dateFrom !== "" || dateTo !== "";
 
   const handleSort = (key: SortKey) => {
     if (sortKey === key) {
@@ -143,7 +167,23 @@ export default function ChangesTable({ changes, loading, repositoryId }: Changes
   const clearFilters = () => {
     setSearch("");
     setCriticalityFilter("all");
+    setDateFrom("");
+    setDateTo("");
     setPage(0);
+  };
+
+  const toggleAllVisible = () => {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      for (const change of visibleChanges) {
+        if (allVisibleSelected) {
+          next.delete(change.id);
+        } else {
+          next.add(change.id);
+        }
+      }
+      return next;
+    });
   };
 
   return (
@@ -179,6 +219,42 @@ export default function ChangesTable({ changes, loading, repositoryId }: Changes
           useFlexGap
           sx={{ alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}
         >
+          <TextField
+            size="small"
+            type="date"
+            label="Detected from"
+            value={dateFrom}
+            onChange={(event) => {
+              setDateFrom(event.target.value);
+              setPage(0);
+            }}
+            sx={{ width: 160 }}
+            slotProps={{
+              inputLabel: { shrink: true },
+              htmlInput: {
+                "aria-label": "Detected from date",
+                max: dateTo || undefined,
+              },
+            }}
+          />
+          <TextField
+            size="small"
+            type="date"
+            label="Detected to"
+            value={dateTo}
+            onChange={(event) => {
+              setDateTo(event.target.value);
+              setPage(0);
+            }}
+            sx={{ width: 160 }}
+            slotProps={{
+              inputLabel: { shrink: true },
+              htmlInput: {
+                "aria-label": "Detected to date",
+                min: dateFrom || undefined,
+              },
+            }}
+          />
           <ToggleButtonGroup
             size="small"
             exclusive
@@ -211,8 +287,14 @@ export default function ChangesTable({ changes, loading, repositoryId }: Changes
         <Table aria-label="Code changes" sx={{ minWidth: 760 }}>
           <TableHead>
             <TableRow>
-              <TableCell padding="checkbox" sx={{ pl: 2 }}>
-                Select
+              <TableCell padding="checkbox" sx={{ pl: 1 }}>
+                <Checkbox
+                  checked={allVisibleSelected}
+                  indeterminate={someVisibleSelected && !allVisibleSelected}
+                  disabled={visibleChanges.length === 0}
+                  onChange={toggleAllVisible}
+                  slotProps={{ input: { "aria-label": "Select all filtered changes" } }}
+                />
               </TableCell>
               {COLUMNS.map((column) => (
                 <TableCell
@@ -302,7 +384,7 @@ export default function ChangesTable({ changes, loading, repositoryId }: Changes
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
                       {hasFilters
-                        ? "Try a different search term or criticality."
+                        ? "Try a different search term, criticality, or detected-date range."
                         : "Changes appear here after a push triggers the GitHub webhook."}
                     </Typography>
                     {hasFilters ? (
