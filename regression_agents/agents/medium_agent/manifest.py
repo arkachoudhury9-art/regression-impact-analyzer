@@ -22,6 +22,6 @@ def build_medium_agent_manifest(repository_path: Path) -> Manifest:
 
     return Manifest(
        entries={
-        "repo":LocalDir(src=str(repository_path))
+        "repo": LocalDir(src=repository_path)
        }
     )

@@ -2,10 +2,10 @@ from pathlib import Path
 
 from agents import OpenAIChatCompletionsModel
 from agents.sandbox import SandboxAgent
-from prompts.medium_analysis import MEDIUM_ANALYSIS_PROMPT
 
-from regression_agents.medium_agent.manifest import build_medium_agent_manifest
-from regression_agents.model_provider import LOW_MEDIUM_MODEL, openrouter_client
+from regression_agents.agents.medium_agent.manifest import build_medium_agent_manifest
+from regression_agents.model_provider import current_config, get_openrouter_client
+from regression_agents.prompts.medium_analysis import MEDIUM_ANALYSIS_PROMPT
 
 
 def create_medium_agent(
@@ -18,9 +18,10 @@ def create_medium_agent(
     if not repo_path.is_dir():
         raise ValueError(f"Repository snapshot not found: {repo_path}")
 
+    config = current_config()
     model = OpenAIChatCompletionsModel(
-        model=LOW_MEDIUM_MODEL,
-        openai_client=openrouter_client,
+        model=config.model,
+        openai_client=get_openrouter_client(),
     )
 
     # 3. Populate the existing analysis prompt

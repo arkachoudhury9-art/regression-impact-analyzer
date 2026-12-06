@@ -1,9 +1,8 @@
 import json
 
-from prompts.analyze_file_change import ANALYZE_CHANGED_FILES_PROMPT
-
-from regression_agents.model_provider import LOW_MEDIUM_MODEL, openrouter_client
-from regression_agents.state import RegressionState
+from regression_agents.agents.graph.state import RegressionState
+from regression_agents.model_provider import current_config, get_openrouter_client
+from regression_agents.prompts.analyze_file_change import ANALYZE_CHANGED_FILES_PROMPT
 
 
 async def analyze_changed_files(state: RegressionState) -> dict:
@@ -17,13 +16,16 @@ async def analyze_changed_files(state: RegressionState) -> dict:
             'criticality': file['criticality'],
         })
     updated_prompt = ANALYZE_CHANGED_FILES_PROMPT.replace("{changed_files}", str(changes))
-    response = await openrouter_client.chat.completions.create(
-        model=LOW_MEDIUM_MODEL,
+    response = await get_openrouter_client().chat.completions.create(
+        model=current_config().model,
         messages=[
             {"role": "system", "content": updated_prompt},
         ],
     )
-    result = json.loads(response.choices[0].message.content)
+    content = response.choices[0].message.content
+    if content is None:
+        raise ValueError("Model response did not include content")
+    result = json.loads(content)
     return {
         'change_summary': result['change_summary'],
         'analysis_level': result['analysis_level'],

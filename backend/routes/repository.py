@@ -1,9 +1,18 @@
 from typing import Annotated
 
 from db.database import get_db
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    UploadFile,
+)
 from models.change import Document
 from schemas.repository import RepositorySetupResponse, RepositoryType
+from services.document_ingestion_service import DocumentIngestionService
 from services.github_credentials import encrypt_github_token, store_repository_access
 from services.github_service import GithubService
 from services.repository_monitor_service import (
@@ -20,6 +29,7 @@ async def setup_repository(
     repository_url: Annotated[str, Form(min_length=1)],
     branch: Annotated[str, Form(min_length=1)],
     repository_type: Annotated[RepositoryType, Form()],
+    background_tasks: BackgroundTasks,
     db: Annotated[AsyncSession, Depends(get_db)],
     token: Annotated[str | None, Form()] = None,
     documents: Annotated[list[UploadFile] | None, File()] = None,
@@ -45,7 +55,6 @@ async def setup_repository(
         )
         for document in uploaded_documents
     ]
-
     async with GithubService(token=token if repository_type == "private" else None) as github_service:
         repository = await RepositoryMonitorService(github_service, db).initialize_checkpoint(
             repository_name,
@@ -53,6 +62,20 @@ async def setup_repository(
             document_records,
         )
     await store_repository_access(db, repository_name, repository_type, encrypted_token)
+
+    background_tasks.add_task(
+        DocumentIngestionService().ingest_documents,
+        [
+            (
+                document.source,
+                document.file_name,
+                document.content_type or "",
+                repository.id,
+                document.id,
+            )
+            for document in document_records
+        ],
+    )
 
     return RepositorySetupResponse(
         repository_id=repository.id,

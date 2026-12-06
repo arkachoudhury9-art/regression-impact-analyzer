@@ -16,6 +16,7 @@ venv/
 .env.*
 !.env.example
 *.db
+chroma_db/
 
 # Node / Next.js
 node_modules/

@@ -1,4 +1,3 @@
-
 import json
 
 from agents import Runner
@@ -9,7 +8,8 @@ from agents.sandbox.sandboxes.docker import (
     DockerSandboxClientOptions,
 )
 from docker import from_env as docker_from_env
-from regression_agents.medium_agent.agent_config import create_medium_agent
+
+from regression_agents.agents.medium_agent.agent_config import create_medium_agent
 
 
 async def run_medium_analysis(

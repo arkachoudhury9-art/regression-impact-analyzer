@@ -33,9 +33,12 @@ dependencies = [
     "python-dotenv>=1.2.1",
     "python-multipart>=0.0.32",
     "sqlalchemy>=2.0.54",
-    "typesafe-sdk>=0.7.2",
+    "regression-agents[rag,sandbox]",
     "uvicorn[standard]==0.37.0",
 ]
+
+[tool.uv.sources]
+regression-agents = { path = "../regression_agents", editable = true }
 
 [tool.setuptools]
 py-modules = ["main"]

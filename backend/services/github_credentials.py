@@ -1,15 +1,12 @@
 import os
-from pathlib import Path
 
+import config.settings  # noqa: F401
 from cryptography.fernet import Fernet, InvalidToken
-from dotenv import load_dotenv
 from fastapi import HTTPException
 from models.change import RepositoryAccess
 from schemas.repository import RepositoryType
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-
-load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 
 def _fernet() -> Fernet:

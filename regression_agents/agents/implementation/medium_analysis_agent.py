@@ -2,12 +2,11 @@ from pathlib import Path
 
 from langchain.agents import create_agent
 from langchain.agents.middleware import FilesystemFileSearchMiddleware
-from langchain_core.tools import tool
-from prompts.medium_analysis import MEDIUM_ANALYSIS_PROMPT
 from pydantic import BaseModel
-from regression_agents.model_provider import openrouter_chat_model
 
-_MAX_READ_BYTES = 10 * 1024 * 1024
+from regression_agents.model_provider import get_chat_model
+from regression_agents.prompts.medium_analysis import MEDIUM_ANALYSIS_PROMPT
+from regression_agents.tools.read_file import read_file_tool
 
 
 class RegressionRisk(BaseModel):
@@ -19,30 +18,6 @@ class RegressionRisk(BaseModel):
 
 class MediumAnalysisResult(BaseModel):
     regression_risks: list[RegressionRisk]
-
-
-def _read_file_tool(root: Path):
-    @tool
-    def read_file(path: str) -> str:
-        """Read a text file inside the repository.
-
-        Args:
-            path: Repository path, or a path returned by glob_search or grep_search.
-        """
-        relative = path.lstrip("/")
-        candidate = (root / relative).resolve()
-        if not candidate.is_relative_to(root):
-            return "Path is outside the repository"
-        if not candidate.is_file():
-            return "File not found"
-        if candidate.stat().st_size > _MAX_READ_BYTES:
-            return "File is too large to read"
-        try:
-            return candidate.read_text(encoding="utf-8")
-        except UnicodeDecodeError:
-            return "File is not text"
-
-    return read_file
 
 
 async def run_medium_analysis(
@@ -70,8 +45,8 @@ Repository inspection guidelines:
 """
 
     agent = create_agent(
-        model=openrouter_chat_model,
-        tools=[_read_file_tool(repo_path)],
+        model=get_chat_model(),
+        tools=[read_file_tool(repo_path)],
         system_prompt=instructions,
         middleware=[FilesystemFileSearchMiddleware(root_path=str(repo_path))],
         response_format=MediumAnalysisResult,

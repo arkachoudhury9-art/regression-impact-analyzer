@@ -1,62 +1,82 @@
 import io
 import logging
+import os
 import shutil
 import tempfile
 import zipfile
 from pathlib import Path
 
 from models.change import Change
-from regression_agents.graph import graph
-from regression_agents.state import ChangedFile, RegressionState
-
-from services.github_credentials import get_repository_token
-from services.github_service import GithubService
+from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from regression_agents import (
+    AnalysisLevel,
+    AnalyzerConfig,
+    RegressionAnalyzer,
+)
+from regression_agents import (
+    AnalysisRequest as AgentAnalysisRequest,
+)
+from regression_agents import (
+    ChangedFile as AgentChangedFile,
+)
+from services.github_credentials import get_repository_token
+from services.github_service import GithubService
+
 logger = logging.getLogger(__name__)
+
+def _criticality(change: Change) -> AnalysisLevel:
+    if change.criticality is None:
+        raise ValueError(f"Change {change.id} has no criticality")
+    level = change.criticality.value
+    if level == "low" or level == "medium" or level == "high":
+        return level
+    raise ValueError(f"Change {change.id} has unknown criticality {level}")
 
 class AnalysisService:
     async def analyze(self, changes: list[Change], db: AsyncSession) -> dict:
         changes = sorted(changes, key=lambda change: change.created_at)
-        if changes:
-            latest = changes[-1]
-            repo_name = latest.repository.name if latest.repository is not None else None
-            print(latest.commit_sha)
-            print(repo_name)
-            if latest.commit_sha and repo_name:
-                token = await get_repository_token(db, repo_name)
-                async with GithubService(token=token) as github:
-                    snapshot = await github.get_repository_snapshot(repo_name, latest.commit_sha)
-                snapshot_dir = Path(tempfile.gettempdir()) / "repo-snapshot" / repo_name
-                if snapshot_dir.exists():
-                    shutil.rmtree(snapshot_dir)
-                snapshot_dir.mkdir(parents=True)
-                with zipfile.ZipFile(io.BytesIO(snapshot)) as archive:
-                    archive.extractall(snapshot_dir)
-                logger.info(f"Repository snapshot saved to: {snapshot_dir}")
-        changed_files: list[ChangedFile] = [
-            {
-                "file_path": change.file_name or "",
-                "file_content": change.source.source,
-                "diff_content": change.source.diff,
-                "criticality": change.criticality.value if change.criticality else "",
-            }
+        if not changes:
+            raise ValueError("No changes to analyze")
+        latest = changes[-1]
+        repo_name = latest.repository.name if latest.repository is not None else None
+        commit_sha = latest.commit_sha
+        if not commit_sha or not repo_name:
+            raise ValueError("Repository snapshot requires a commit and repository name")
+        token = await get_repository_token(db, repo_name)
+        async with GithubService(token=token) as github:
+            snapshot = await github.get_repository_snapshot(repo_name, commit_sha)
+        snapshot_dir = Path(tempfile.gettempdir()) / "repo-snapshot" / repo_name
+        if snapshot_dir.exists():
+            shutil.rmtree(snapshot_dir)
+        snapshot_dir.mkdir(parents=True)
+        with zipfile.ZipFile(io.BytesIO(snapshot)) as archive:
+            archive.extractall(snapshot_dir)
+        logger.info(f"Repository snapshot saved to: {snapshot_dir}")
+        changed_files = [
+            AgentChangedFile(
+                file_path=change.file_name,
+                file_content=change.source.source,
+                diff_content=change.source.diff,
+                criticality=_criticality(change),
+            )
             for change in changes
+            if change.file_name and change.source is not None
         ]
-        state: RegressionState = {
-            "changed_files": changed_files,
-            "change_summary": "",
-            "regression_risks": [],
-            "security_risks": [],
-            "analysis_level": "low",
-            "repository_path": snapshot_dir,
-            "latest_commit_sha": latest.commit_sha,
-        }
-        result = await graph.ainvoke(state)
-        return {
-            "changed_files": changed_files,
-            "change_summary": result["change_summary"],
-            "regression_risks": result["regression_risks"],
-            "security_risks": result["security_risks"],
-            "analysis_level": result["analysis_level"],
-        }
+        if len(changed_files) != len(changes):
+            raise ValueError("Every change needs a file name and source")
+        result = await RegressionAnalyzer(
+            config=AnalyzerConfig(
+                api_key=SecretStr(os.environ["API_KEY"]),
+                base_url=os.environ["BASE_URL"],
+            )
+        ).analyze(
+            AgentAnalysisRequest(
+                changed_files=changed_files,
+                repository_path=str(snapshot_dir),
+                repository_id=latest.repository_id,
+                latest_commit_sha=commit_sha,
+            )
+        )
+        return result.model_dump()
