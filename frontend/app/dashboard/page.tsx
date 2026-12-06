@@ -66,7 +66,7 @@ export default function DashboardPage() {
                 Code changes
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                Every changed file is classified by category and regression risk. Analyze
+                Each commit is classified once by category and criticality. Analyze
                 anything rated medium or high before release.
               </Typography>
             </Box>

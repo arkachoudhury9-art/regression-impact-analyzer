@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from schemas.github import GitHubPushWebhook
-from services.change_category_service import ChangeCategoryService
+from services.change_category_service import USE_JEV, ChangeCategoryService
 from services.github_credentials import get_repository_token
 from services.github_service import GithubService
 from services.helper import build_changed_files
@@ -45,20 +45,13 @@ async def webhook(request: GitHubPushWebhook, db: Annotated[AsyncSession, Depend
         )
         repository = await github.save_repository(db, repo_name)
     changed_files = build_changed_files(github_file_contents, github_code_changes)
-    category_service = ChangeCategoryService()
-    change_categories = []
-    for file in changed_files:
-        change_categories.append(
-            await category_service.change_category(
-                file["source_code"],
-                file["change"],
-                file["change_id"],
-                file["filename"],
-                github_source_tree=github_source_tree,
-                repository_id=repository.id,
-                commit_sha=request.head_commit.id,
-                db=db,
-            )
+    if changed_files:
+        await ChangeCategoryService(use_jev=USE_JEV).change_category(
+            changed_files,
+            github_source_tree=github_source_tree,
+            repository_id=repository.id,
+            commit_sha=request.head_commit.id,
+            db=db,
         )
     await asyncio.to_thread(write_request, "changed_files.json", changed_files)
     await asyncio.to_thread(write_request, "request.json", request.model_dump(mode="json"))

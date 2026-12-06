@@ -5,10 +5,9 @@ from urllib.parse import quote
 
 import config.settings  # noqa: F401
 import httpx
-from config.criticality import CRITICALITY_HIGH_THRESHOLD, CRITICALITY_MEDIUM_THRESHOLD
 from config.github import GITHUB_ACCEPT_HEADER, GITHUB_API_VERSION
 from fastapi import HTTPException
-from models.change import Criticality, Repository
+from models.change import Repository
 from schemas.github import GitCodeChanges, GitFileContent, GitSourceTree
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -151,11 +150,3 @@ class GithubService:
             await db.commit()
             await db.refresh(repository)
         return repository
-
-    def get_criticality(self, score: float) -> Criticality:
-        if score < CRITICALITY_MEDIUM_THRESHOLD:
-            return Criticality.LOW
-        elif score < CRITICALITY_HIGH_THRESHOLD:
-            return Criticality.MEDIUM
-        else:
-            return Criticality.HIGH

@@ -1,13 +1,26 @@
 export type Criticality = "low" | "medium" | "high";
 
-export type Change = {
+export type CommitFile = {
   id: number;
   change_id: string | null;
+  file_name: string | null;
+};
+
+export type Change = {
+  commit_sha: string | null;
   category: string | null;
   criticality: Criticality | null;
-  file_name: string | null;
   created_at: string;
+  files: CommitFile[];
 };
+
+export function commitKey(change: Change): string {
+  return change.commit_sha ?? change.files.map((file) => file.id).join(",");
+}
+
+export function fileNames(change: Change): string {
+  return change.files.map((file) => file.file_name ?? "Unknown file").join(", ");
+}
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
 

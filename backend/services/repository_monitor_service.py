@@ -8,7 +8,7 @@ from models.change import Change, Document, Repository
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from services.change_category_service import ChangeCategoryService
+from services.change_category_service import USE_JEV, ChangeCategoryService
 from services.github_service import GithubService
 from services.helper import build_changed_files
 
@@ -164,7 +164,7 @@ class RepositoryMonitorService:
         checkpoint_sha: str,
         commit_shas: list[str],
     ) -> None:
-        category_service = ChangeCategoryService()
+        category_service = ChangeCategoryService(use_jev=USE_JEV)
         previous_sha = checkpoint_sha
         for commit_sha in commit_shas:
             code_changes = await self.github_service.get_code_changes(
@@ -185,14 +185,10 @@ class RepositoryMonitorService:
                 ),
             )
             changed_files = build_changed_files(github_file_contents, code_changes)
-            for file in changed_files:
-                await category_service.change_category(
-                    file["source_code"],
-                    file["change"],
-                    file["change_id"],
-                    file["filename"],
-                    github_source_tree=github_source_tree,
-                    repository_id=repository.id,
-                    commit_sha=commit_sha,
-                    db=self.db,
-                )
+            await category_service.change_category(
+                changed_files,
+                github_source_tree=github_source_tree,
+                repository_id=repository.id,
+                commit_sha=commit_sha,
+                db=self.db,
+            )

@@ -1,10 +1,13 @@
 "use client";
 
 import AnalyticsIcon from "@mui/icons-material/Analytics";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import InboxIcon from "@mui/icons-material/Inbox";
 import ManageSearchIcon from "@mui/icons-material/ManageSearch";
 import SearchIcon from "@mui/icons-material/Search";
-import Box from "@mui/material/Box";
+import Accordion from "@mui/material/Accordion";
+import AccordionDetails from "@mui/material/AccordionDetails";
+import AccordionSummary from "@mui/material/AccordionSummary";
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
 import Chip from "@mui/material/Chip";
@@ -28,7 +31,14 @@ import Typography from "@mui/material/Typography";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { storeChangeIds } from "../lib/analysis";
-import { type Change, type Criticality, CRITICALITY_RANK, formatCategory } from "../lib/changes";
+import {
+  type Change,
+  type Criticality,
+  CRITICALITY_RANK,
+  commitKey,
+  fileNames,
+  formatCategory,
+} from "../lib/changes";
 import CriticalityChip from "./CriticalityChip";
 
 type SortKey = "file_name" | "category" | "criticality" | "created_at";
@@ -36,7 +46,7 @@ type SortDirection = "asc" | "desc";
 type CriticalityFilter = "all" | Criticality;
 
 const COLUMNS: { key: SortKey; label: string }[] = [
-  { key: "file_name", label: "File" },
+  { key: "file_name", label: "Files" },
   { key: "category", label: "Category" },
   { key: "criticality", label: "Criticality" },
   { key: "created_at", label: "Detected" },
@@ -62,7 +72,7 @@ function compareChanges(a: Change, b: Change, key: SortKey): number {
     case "category":
       return formatCategory(a.category).localeCompare(formatCategory(b.category));
     case "file_name":
-      return (a.file_name ?? "").localeCompare(b.file_name ?? "");
+      return fileNames(a).localeCompare(fileNames(b));
   }
 }
 
@@ -75,6 +85,42 @@ function getLocalDateKey(value: string): string | null {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+function CommitFiles({ change }: { change: Change }) {
+  const key = commitKey(change);
+  const countLabel = change.files.length === 1 ? "1 file" : `${change.files.length} files`;
+  return (
+    <Accordion
+      disableGutters
+      elevation={0}
+      sx={{ bgcolor: "transparent", "&:before": { display: "none" } }}
+    >
+      <AccordionSummary
+        expandIcon={<ExpandMoreIcon />}
+        aria-controls={`${key}-files`}
+        id={`${key}-files-header`}
+        sx={{
+          minHeight: 36,
+          px: 0,
+          "& .MuiAccordionSummary-content": { my: 0.5 },
+        }}
+      >
+        <Typography variant="body2" sx={{ fontWeight: 500 }}>
+          {change.files.length === 0 ? "No files" : countLabel}
+        </Typography>
+      </AccordionSummary>
+      <AccordionDetails id={`${key}-files`} sx={{ px: 0, pt: 0, pb: 1 }}>
+        <Stack spacing={0.5}>
+          {change.files.map((file) => (
+            <Typography key={file.id} variant="body2" sx={{ wordBreak: "break-all" }}>
+              {file.file_name ?? "Unknown file"}
+            </Typography>
+          ))}
+        </Stack>
+      </AccordionDetails>
+    </Accordion>
+  );
 }
 
 type ChangesTableProps = {
@@ -92,14 +138,20 @@ export default function ChangesTable({ changes, loading, repositoryId }: Changes
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
-  const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set());
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const router = useRouter();
 
   const selectedChangeIds = useMemo(
-    () => changes.filter((change) => selectedIds.has(change.id)).map((change) => change.id),
+    () =>
+      changes
+        .filter((change) => selectedIds.has(commitKey(change)))
+        .flatMap((change) => change.files.map((file) => file.id)),
     [changes, selectedIds],
   );
-  const selectedCount = selectedChangeIds.length;
+  const selectedCount = useMemo(
+    () => changes.filter((change) => selectedIds.has(commitKey(change))).length,
+    [changes, selectedIds],
+  );
 
   const generateAnalysis = () => {
     storeChangeIds(selectedChangeIds);
@@ -108,7 +160,7 @@ export default function ChangesTable({ changes, loading, repositoryId }: Changes
     router.push(analysisUrl);
   };
 
-  const toggleSelected = (id: number) => {
+  const toggleSelected = (id: string) => {
     setSelectedIds((current) => {
       const next = new Set(current);
       if (next.has(id)) {
@@ -136,7 +188,7 @@ export default function ChangesTable({ changes, loading, repositoryId }: Changes
       if (!query) {
         return true;
       }
-      return [change.file_name, change.change_id, formatCategory(change.category)].some(
+      return [fileNames(change), change.commit_sha, formatCategory(change.category)].some(
         (value) => value?.toLowerCase().includes(query),
       );
     });
@@ -150,8 +202,9 @@ export default function ChangesTable({ changes, loading, repositoryId }: Changes
 
   const pageChanges = visibleChanges.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage);
   const allVisibleSelected =
-    visibleChanges.length > 0 && visibleChanges.every((change) => selectedIds.has(change.id));
-  const someVisibleSelected = visibleChanges.some((change) => selectedIds.has(change.id));
+    visibleChanges.length > 0 &&
+    visibleChanges.every((change) => selectedIds.has(commitKey(change)));
+  const someVisibleSelected = visibleChanges.some((change) => selectedIds.has(commitKey(change)));
   const hasFilters =
     search.trim() !== "" || criticalityFilter !== "all" || dateFrom !== "" || dateTo !== "";
 
@@ -177,9 +230,9 @@ export default function ChangesTable({ changes, loading, repositoryId }: Changes
       const next = new Set(current);
       for (const change of visibleChanges) {
         if (allVisibleSelected) {
-          next.delete(change.id);
+          next.delete(commitKey(change));
         } else {
-          next.add(change.id);
+          next.add(commitKey(change));
         }
       }
       return next;
@@ -325,23 +378,20 @@ export default function ChangesTable({ changes, loading, repositoryId }: Changes
                   </TableRow>
                 ))
               : pageChanges.map((change) => {
-                  const selected = selectedIds.has(change.id);
-                  const fileLabel = change.file_name ?? "change";
+                  const key = commitKey(change);
+                  const selected = selectedIds.has(key);
+                  const names = fileNames(change);
                   return (
-                    <TableRow key={change.id} hover selected={selected}>
+                    <TableRow key={key} hover selected={selected}>
                       <TableCell padding="checkbox" sx={{ pl: 1 }}>
                         <Checkbox
                             checked={selected}
-                            onChange={() => toggleSelected(change.id)}
-                            slotProps={{ input: { "aria-label": `Select ${fileLabel}` } }}
+                            onChange={() => toggleSelected(key)}
+                            slotProps={{ input: { "aria-label": `Select ${change.commit_sha ?? names}` } }}
                           />
                       </TableCell>
-                      <TableCell sx={{ maxWidth: 360 }}>
-                        <Tooltip title={change.file_name ?? ""} placement="top-start">
-                          <Typography variant="body2" noWrap sx={{ fontWeight: 500 }}>
-                            {change.file_name ?? "Unknown file"}
-                          </Typography>
-                        </Tooltip>
+                      <TableCell sx={{ maxWidth: 420, py: 0.5 }}>
+                        <CommitFiles change={change} />
                       </TableCell>
                       <TableCell>
                         <Chip size="small" label={formatCategory(change.category)} />
@@ -353,14 +403,14 @@ export default function ChangesTable({ changes, loading, repositoryId }: Changes
                         {dateFormatter.format(new Date(change.created_at))}
                       </TableCell>
                       <TableCell>
-                        {change.change_id ? (
-                          <Tooltip title={change.change_id}>
+                        {change.commit_sha ? (
+                          <Tooltip title={change.commit_sha}>
                             <Typography
                               variant="body2"
                               component="code"
                               sx={{ fontFamily: "monospace", color: "text.secondary" }}
                             >
-                              {change.change_id.slice(0, 7)}
+                              {change.commit_sha.slice(0, 7)}
                             </Typography>
                           </Tooltip>
                         ) : (

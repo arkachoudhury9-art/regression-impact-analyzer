@@ -1,15 +1,20 @@
 from datetime import datetime
 
 from models.change import Criticality
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
+
+
+class CommitFileResponse(BaseModel):
+    id: int
+    change_id: str | None
+    file_name: str | None
+
+    model_config = ConfigDict(from_attributes=True)
 
 
 class ChangeResponse(BaseModel):
-    id: int
-    change_id: str | None
+    commit_sha: str | None
     category: str | None
     criticality: Criticality | None
-    file_name: str | None
     created_at: datetime
-
-    model_config = {"from_attributes": True}
+    files: list[CommitFileResponse]

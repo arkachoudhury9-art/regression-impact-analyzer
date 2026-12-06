@@ -1,4 +1,6 @@
+from regression_agents.agents.change_category import ChangeCategoryAnalyzer
 from regression_agents.agents.jev import JevAnalyzer, JevRequest, JevResult
+from regression_agents.service.criticality_service import CriticalityService
 from regression_agents.analyzer import RegressionAnalyzer
 from regression_agents.rag.ingestion.document_ingestion_service import (
     DocumentIngestionService,
@@ -22,6 +24,8 @@ __all__ = [
     "AnalysisResult",
     "AnalyzerConfig",
     "ChangedFile",
+    "ChangeCategoryAnalyzer",
+    "CriticalityService",
     "DocumentIngestionService",
     "DocumentRetrievalService",
     "JevAnalyzer",
