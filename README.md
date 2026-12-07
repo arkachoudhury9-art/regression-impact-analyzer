@@ -28,6 +28,30 @@ The same agents are also used earlier, when a change first arrives. At that mome
 
 More detail on that handoff is in the [agents guide](regression_agents/README.md).
 
+## The agent package
+
+`regression_agent-artifact` is optional. The website and the service do not read it, and you do not need it to run the app.
+
+It is a Microsoft Agent Package Manager package. Its job is to give Cursor, GitHub Copilot, and Claude the same instructions for calling the agents that already live in `regression_agents`. It does not contain a second copy of those agents, and installing it does not start a review.
+
+Install the APM command from the [APM site](https://microsoft.github.io/apm/getting-started/installation/). Open a terminal in the `regression_agent-artifact` folder, then run:
+
+```bash
+apm install --target cursor,copilot,claude
+```
+
+Run it in that folder. From the project root, APM does not see this package.
+
+The command copies three things into each tool you named:
+
+- A skill that loads when someone asks for a regression review, a commit label, or a stored specification.
+- A reviewer named `regression-impact-reviewer`. It reports the findings the agents return.
+- A task named `analyze-regression-impact`. It asks for the snapshot path, the commit, the repository id, and the changed files.
+
+Those copies are instructions. A review still needs the agents installed by the setup below, and it still needs the API key. The copied files, the lockfile, and the generated `.gitignore` can be deleted afterward. The source stays in `apm.yml` and `.apm/`.
+
+The [APM package guide](regression_agent-artifact/README.md) has the full install steps, the settings, and how another project in this repository can depend on the folder.
+
 ## What a review contains
 
 After analysis finishes, the page shows:
