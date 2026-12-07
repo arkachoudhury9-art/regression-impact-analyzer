@@ -25,6 +25,9 @@ out/
 *.tsbuildinfo
 next-env.d.ts
 
+# APM install output
+apm_modules/
+
 # Logs
 *.log
 npm-debug.log*
