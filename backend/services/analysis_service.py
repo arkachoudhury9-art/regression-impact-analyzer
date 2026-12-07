@@ -27,12 +27,14 @@ from services.github_service import GithubService
 logger = logging.getLogger(__name__)
 
 def _analyzer() -> RegressionAnalyzer:
-    return RegressionAnalyzer(
-        config=AnalyzerConfig(
-            api_key=SecretStr(os.environ["API_KEY"]),
-            base_url=os.environ["BASE_URL"],
-        )
+    embedding_model = (os.environ.get("EMBEDDING_MODEL") or "").strip()
+    config = AnalyzerConfig(
+        api_key=SecretStr(os.environ["API_KEY"]),
+        base_url=os.environ["BASE_URL"],
     )
+    if embedding_model:
+        config = config.model_copy(update={"embedding_model": embedding_model})
+    return RegressionAnalyzer(config=config)
 
 def _criticality(change: Change) -> AnalysisLevel:
     if change.criticality is None:

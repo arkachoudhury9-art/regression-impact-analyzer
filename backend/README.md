@@ -41,6 +41,7 @@ Copy this and fill in the real values:
 ```bash
 API_KEY=your-api-key
 BASE_URL=https://your-provider.example/v1
+EMBEDDING_MODEL=openai/text-embedding-3-small
 
 GITHUB_TOKEN=
 GITHUB_TOKEN_ENCRYPTION_KEY=
@@ -54,6 +55,7 @@ What each one means:
 
 - **API_KEY** is the key from your chat service. Reviews and the labels on new commits are written with it. Use the same key in `regression_agents/.env`.
 - **BASE_URL** is that service's address. Use the address your provider gives you for chat requests. It usually ends in `/v1`. Put the same address in `regression_agents/.env`.
+- **EMBEDDING_MODEL** is the model that turns an uploaded specification into searchable text. Use the embeddings name your provider lists. `openai/text-embedding-3-small` is the OpenAI name, which OpenRouter accepts. If you leave this line out, the agents use `amazon.titan-embed-text-v2:0`. Put the same line in `regression_agents/.env`. If you change it after a specification has already been stored, upload that specification again.
 - **GITHUB_TOKEN** is optional for a public repository. Add it if GitHub starts refusing requests, or if the repository is private. Create a personal access token in GitHub's settings and paste it here.
 - **GITHUB_TOKEN_ENCRYPTION_KEY** is only needed when someone types a GitHub token into the repository setup page. The service stores that token scrambled, and this value is the key used to scramble it. After `uv sync` has finished, you can create one with:
 
@@ -67,7 +69,7 @@ Paste the printed line into `.env` as the value. It looks like a long random str
 - **TYPESAFE_API_KEY** is optional. Leave it blank. The labels on new commits are written with **API_KEY**. This key is only read if JEV classification is switched on in the service.
 - **MONGODB_URL** and **MONGO_DB_NAME** are optional. The current review path does not use MongoDB, and the service starts without them. Add both only if you turn the MongoDB connection back on.
 
-Also create `regression_agents/.env` with `API_KEY` and `BASE_URL`, as described in the [agents guide](../regression_agents/README.md).
+Also create `regression_agents/.env` with `API_KEY`, `BASE_URL`, and `EMBEDDING_MODEL`, as described in the [agents guide](../regression_agents/README.md).
 
 ## Start it
 

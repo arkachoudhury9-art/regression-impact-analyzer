@@ -12,3 +12,7 @@ def env(name: str) -> str:
     if not value:
         raise RuntimeError(f"{name} is not set in {ENV_PATH}")
     return value
+
+
+def env_optional(name: str) -> str | None:
+    return (_ENV.get(name) or "").strip() or None

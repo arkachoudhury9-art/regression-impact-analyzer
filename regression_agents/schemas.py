@@ -35,9 +35,18 @@ class AnalyzerConfig(BaseModel):
 
     @classmethod
     def from_env(cls) -> "AnalyzerConfig":
-        from regression_agents.settings import env
+        import os
 
-        return cls(api_key=SecretStr(env("API_KEY")), base_url=env("BASE_URL"))
+        from regression_agents.settings import env, env_optional
+
+        embedding_model = env_optional("EMBEDDING_MODEL") or (os.getenv("EMBEDDING_MODEL") or "").strip()
+        config = cls(
+            api_key=SecretStr(env("API_KEY")),
+            base_url=env("BASE_URL"),
+        )
+        if embedding_model:
+            config = config.model_copy(update={"embedding_model": embedding_model})
+        return config
 
 
 class AnalysisRequest(BaseModel):

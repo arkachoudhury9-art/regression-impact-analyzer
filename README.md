@@ -59,7 +59,7 @@ Open a terminal in this project folder. The folder name is `impact-change-regres
 
 Create a file named `.env` inside the `backend` folder. The [backend guide](backend/README.md) lists every line that file needs and what each line is for. The important ones for reviews are the key and the address of the chat service you chose.
 
-Create a second file named `.env` inside the `regression_agents` folder. Put the same key and the same address there. The [agents guide](regression_agents/README.md) shows those two lines.
+Create a second file named `.env` inside the `regression_agents` folder. Put the same key, the same address, and the same embeddings model there. The [agents guide](regression_agents/README.md) shows those lines. The embeddings model turns an uploaded specification into searchable text. If you leave it out, the agents use `amazon.titan-embed-text-v2:0`.
 
 These files stay on your computer. Do not commit them or paste the keys into chat.
 

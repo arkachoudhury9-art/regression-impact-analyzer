@@ -71,18 +71,21 @@ On the repository setup page you can upload a PDF or a Word specification. The b
 
 ## What you need to set up
 
-The agents need permission to call the AI model. Create a file named `.env` in this folder (`regression_agents/.env`) with these two lines:
+The agents need permission to call the AI model. Create a file named `.env` in this folder (`regression_agents/.env`) with these lines:
 
 ```bash
 API_KEY=your-api-key
 BASE_URL=https://your-provider.example/v1
+EMBEDDING_MODEL=openai/text-embedding-3-small
 ```
 
 Replace `your-api-key` with the key from the chat service you use. Replace the address with that service's address. The service needs to accept the same style of chat request as OpenAI. The address is the base the agents call. It usually ends in `/v1`.
 
-Put the same key and the same address in `backend/.env` as well. The backend reads its own file when it calls the agents. This folder's file is the agents' own copy, used if they are started from their settings directly.
+`EMBEDDING_MODEL` is the model that turns an uploaded specification into searchable text, so a deep review can look one passage up. Use the embeddings name your provider lists. The example above is the OpenAI name, which OpenRouter accepts. If you leave this line out, the agents use `amazon.titan-embed-text-v2:0`. Put the same three lines in `backend/.env`. The backend reads its own file when it calls the agents. This folder's file is the agents' own copy, used when a specification is stored.
 
-Day to day, light and wider reviews use one model. Deep reviews use a larger model. Turning uploaded documents into searchable text uses a third, smaller model. You do not choose these in the website. They are already set.
+If you change `EMBEDDING_MODEL` after a specification has already been stored, upload that specification again. Text stored with one embeddings model cannot be searched with another.
+
+Day to day, light and wider reviews use one chat model. Deep reviews use a larger chat model. You do not choose those two in the website. They are already set.
 
 ## How this folder gets installed
 
