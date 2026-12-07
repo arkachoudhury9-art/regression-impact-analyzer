@@ -118,14 +118,15 @@ class RegressionAnalyzer:
         result: dict,
         request: AnalysisRequest | None = None,
     ) -> AnalysisResult:
+        changed_files = request.changed_files if request is not None else result["changed_files"]
         return AnalysisResult.model_validate(
             {
-                "changed_files": (
-                    request.changed_files if request is not None else result["changed_files"]
-                ),
+                "changed_files": changed_files,
                 "change_summary": result["change_summary"],
                 "regression_risks": result["regression_risks"],
                 "security_risks": result["security_risks"],
                 "analysis_level": result["analysis_level"],
             }
         )
+
+

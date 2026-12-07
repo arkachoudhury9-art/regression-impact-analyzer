@@ -44,8 +44,9 @@ Repository inspection guidelines:
 - Do not modify, delete or create repository source files.
 - Do not execute application code, builds or tests.
 - Do not perform security analysis.
-- Base every identified risk on evidence from the repository.
-- If the code you inspected does not establish a relationship, omit that finding.
+- Base every finding on the diff or on code you have read. Lack of a proven defect is not a reason to return no findings.
+- Omit an unverified downstream relationship. Still report the behavior the changed lines control.
+- An empty findings list is invalid when the diff contains a change.
 - Return valid JSON matching the requested output format.
 """
 

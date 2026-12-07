@@ -43,7 +43,7 @@ async def run_medium_analysis(
             input=(
                 "Analyse the repository for regression risks. "
                 "Inspect the changed areas and trace their dependencies. "
-                "Return only the requested JSON output."
+                "Return one finding for each independent change. An empty list is invalid."
             ),
             run_config=run_config,
         )

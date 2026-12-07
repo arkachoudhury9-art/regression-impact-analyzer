@@ -4,7 +4,7 @@ from langchain.agents import create_agent
 from langchain.agents.middleware import FilesystemFileSearchMiddleware
 
 from regression_agents.guardrail import AnalysisOutput
-from regression_agents.model_provider import get_high_model
+from regression_agents.model_provider import current_config, get_high_model
 from regression_agents.prompts.high_analysis import HIGH_ANALYSIS_PROMPT
 from regression_agents.tools.document_retrieval import document_retrieval_tool
 from regression_agents.tools.read_file import read_file_tool
@@ -24,12 +24,12 @@ async def run_high_analysis(
 
 Repository inspection guidelines:
 
-- Inspect the repository before identifying regression risks.
 - Follow the language of each file. Do not assume a language, framework, or runtime.
-- Use repository search and file-reading tools to trace dependencies.
-- Use document retrieval to investigate relevant business rules, requirements, and functional workflows.
-- Retrieve additional documentation when necessary.
-- Cross-check documentation findings against the latest source code.
+- Read the changed files and their direct callers only.
+- Use document retrieval at most once, and only for a business rule tied to this change.
+- After those reads, stop searching and return one finding for each independent change.
+- An empty findings list is invalid when the diff contains a change.
+- Cross-check that one documentation result against the latest source code.
 - Do not treat retrieved documentation as proof that code currently behaves in a particular way.
 - Do not modify repository files or execute application code.
 """
@@ -51,15 +51,18 @@ Repository inspection guidelines:
                 {
                     "role": "user",
                     "content": (
-                        "Perform a deep regression impact analysis "
-                        "of the supplied changes. Explore the repository "
-                        "and retrieve relevant business documentation "
-                        "where necessary. Return the requested "
-                        "structured output."
+                        "Perform a deep regression impact analysis of the supplied changes. "
+                        "Read the changed files and their direct callers. "
+                        "Use at most one document retrieval. "
+                        "Then stop searching and return one structured finding for each independent change. "
+                        "An empty list is invalid."
                     ),
                 }
             ]
-        }
+        },
     )
 
-    return AnalysisOutput.from_output(result["structured_response"])
+    risks = AnalysisOutput.from_agent_result(result)
+    if risks:
+        return risks
+    return await AnalysisOutput.complete_findings(instructions, current_config().high_model)

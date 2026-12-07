@@ -90,6 +90,42 @@ function fileCountLabel(count: number): string {
   return count === 1 ? "1 file" : `${count} files`;
 }
 
+function reasonParts(reason: string): { label: "Developer" | "Tester"; text: string }[] | null {
+  const matches = [...reason.matchAll(/(Developer|Tester)\s*:/gi)];
+  if (matches.length === 0) {
+    return null;
+  }
+  return matches.map((match, index) => {
+    const start = (match.index ?? 0) + match[0].length;
+    const end = matches[index + 1]?.index ?? reason.length;
+    const label = match[1].toLowerCase() === "tester" ? "Tester" : "Developer";
+    return { label, text: reason.slice(start, end).trim() };
+  });
+}
+
+function RiskReason({ reason }: { reason: string }) {
+  const parts = reasonParts(reason);
+  if (!parts) {
+    return (
+      <Typography variant="body2" sx={{ lineHeight: 1.65 }}>
+        {reason}
+      </Typography>
+    );
+  }
+  return (
+    <Stack spacing={0.75}>
+      {parts.map((part, index) => (
+        <Typography key={`${part.label}-${index}`} variant="body2" sx={{ lineHeight: 1.65 }}>
+          <Box component="span" sx={{ fontWeight: 700 }}>
+            {part.label}
+          </Box>
+          {part.text ? `: ${part.text}` : null}
+        </Typography>
+      ))}
+    </Stack>
+  );
+}
+
 function getChangesDashboardUrl(): string {
   const rawRepositoryId = new URLSearchParams(window.location.search).get("repository_id");
   const repositoryId = rawRepositoryId === null ? NaN : Number(rawRepositoryId);
@@ -258,9 +294,7 @@ function AnalysisResult({ analysis }: { analysis: AnalysisResponse }) {
                     <Typography variant="caption" color="text.secondary">
                       {item.affected_area}
                     </Typography>
-                    <Typography variant="body2" sx={{ lineHeight: 1.65 }}>
-                      {item.reason}
-                    </Typography>
+                    <RiskReason reason={item.reason} />
                   </Stack>
                 </Stack>
               ))}
@@ -459,9 +493,9 @@ export default function AnalysisView() {
                       {approval.changed_files.length === 1 ? "Changed file" : "Changed files"}
                     </Typography>
                     <Stack spacing={0.75}>
-                      {approval.changed_files.map((file) => (
+                      {approval.changed_files.map((file, index) => (
                         <Typography
-                          key={file}
+                          key={`${index}-${file}`}
                           variant="body2"
                           sx={{
                             px: 1.25,

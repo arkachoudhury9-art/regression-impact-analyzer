@@ -4,7 +4,7 @@ from langchain.agents import create_agent
 from langchain.agents.middleware import FilesystemFileSearchMiddleware
 
 from regression_agents.guardrail import AnalysisOutput
-from regression_agents.model_provider import get_chat_model
+from regression_agents.model_provider import current_config, get_chat_model
 from regression_agents.prompts.medium_analysis import MEDIUM_ANALYSIS_PROMPT
 from regression_agents.tools.read_file import read_file_tool
 
@@ -29,8 +29,9 @@ Repository inspection guidelines:
 - Do not modify, delete, or create repository source files.
 - Do not execute application code, builds, or tests.
 - Do not perform security analysis.
-- Base every identified risk on evidence from the repository.
-- If the code you inspected does not establish a relationship, omit that finding.
+- Base every finding on the diff or on code you have read. Lack of a proven defect is not a reason to return no findings.
+- Omit an unverified downstream relationship. Still report the behavior the changed lines control.
+- An empty findings list is invalid when the diff contains a change.
 - Return valid JSON matching the requested output format.
 """
 
@@ -49,10 +50,14 @@ Repository inspection guidelines:
                     "content": (
                         "Analyse the repository for regression risks. "
                         "Inspect the changed areas and trace their dependencies. "
-                        "Return only the requested JSON output."
+                        "Return one structured finding for each independent change. "
+                        "An empty list is invalid."
                     ),
                 }
             ]
         }
     )
-    return AnalysisOutput.from_output(result["structured_response"])
+    risks = AnalysisOutput.from_agent_result(result)
+    if risks:
+        return risks
+    return await AnalysisOutput.complete_findings(instructions, current_config().model)

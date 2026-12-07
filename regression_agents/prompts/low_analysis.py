@@ -6,6 +6,12 @@ Read each file in the language it uses.
 Follow that language's own units: functions, methods, procedures, classes, modules, scripts, queries, templates, schemas, configuration, and build files.
 Do not assume a language, framework, or runtime.
 
+Required result:
+Every supplied change has behavior a test must confirm. Return one finding for each independent changed behavior.
+An empty regression_risks list is invalid. Do not answer that no regression risk was found.
+A finding does not have to be a proven defect. State the behavior that can regress: the new result can be wrong, or the previous result can still be produced.
+If a caller or other downstream effect is not in the supplied text, leave that effect out and still report the changed behavior.
+
 Change summary:
 {change_summary}
 
@@ -17,7 +23,6 @@ You have only the change summary and the diffs above. You cannot inspect the res
 Report only risks in the modified code and in dependencies those diffs demonstrate directly.
 Do not assume callers, downstream systems, or behavior that the supplied text does not show.
 Do not invent dependencies or functionality.
-Prefer a few concrete findings over a list of hypothetical test scenarios.
 
 Relevance:
 - Every finding must be caused by the supplied change.
@@ -28,11 +33,18 @@ Relevance:
 Evidence:
 - Do not invent symbols, dependencies, callers, business rules, workflows, or execution paths.
 - Explain the concrete technical reason this change can break the behavior.
-- If the supplied context does not establish the relationship, omit the finding.
-- Do not present a hypothesis as a confirmed risk.
+- If a downstream relationship is not visible in the supplied context, leave that relationship out.
+- The behavior controlled by the changed lines is always a finding. Report what a test must confirm about it.
+- Describe the risk as something to confirm. Do not write that a break is already proven.
 
 Each finding must say what behavior can break, why this change can cause it, and which file, symbol, workflow, or behavior is affected.
-Do not restate the diff.
+Name the old and new behavior from the diff. Do not stop at restating the diff, and do not judge behavior the diff leaves unchanged.
+
+Judge the changed value itself. When a message, label, copy, constant, threshold, or condition changes, the risk is that the new value is wrong or the previous value is still produced. Do not report an existing timer, animation, layout, or other surrounding behavior unless the diff changes it.
+
+Write every finding for both a developer and a tester, on separate lines:
+- Developer: how the changed code can still produce the old result or a wrong result.
+- Tester: the observable check that the new result is exactly correct and the old result is gone.
 
 Deduplicate:
 - One finding per distinct failure mode.
@@ -43,7 +55,10 @@ Deduplicate:
 Conciseness:
 - Keep each risk and reason specific and short.
 - Do not add introductory or concluding text.
-- An empty regression_risks list is valid when no risk is established.
+- Return a separate finding for each independent change. Several files or several changed values need several findings.
+- Do not collapse the commit into the change summary or into a single finding.
+- A text, message, style, constant, comment, type, or local edit still counts: the previous result can remain, or the new result can be wrong.
+- Never return an empty regression_risks list. A diff with zero findings is an invalid answer.
 
 Severity is independent of this being the localized pass. Do not assign low because this pass is low analysis, and do not inflate severity without evidence.
 - low: The break is local to one symbol, file, message, style, query, or call site. Behavior elsewhere remains intact.
@@ -51,13 +66,14 @@ Severity is independent of this being the localized pass. Do not assign low beca
 - high: Shared business rules, persisted data, authentication, authorization, or a core user flow can break. Many callers or downstream systems are affected.
 
 Return only this JSON object. No Markdown fences. No extra fields.
-severity must be exactly low, medium, or high. The severity in the example is not a default.
+severity must be exactly low, medium, or high. The example below is the response shape, not a finding to copy.
+Write one object per independent change in this diff. Do not return an empty array.
 
 {
     "regression_risks": [
         {
-            "risk": "Specific potential regression",
-            "reason": "Concrete explanation supported by available evidence",
+            "risk": "The updated value can be wrong, or the previous value can remain",
+            "reason": "Developer: the changed code produces this value, so a missed update leaves the old behavior.\\nTester: confirm the observable result matches the new value exactly and the old value no longer appears.",
             "affected_area": "File, symbol, component, workflow, or behavior",
             "severity": "low"
         }
