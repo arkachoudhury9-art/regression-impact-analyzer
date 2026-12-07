@@ -53,7 +53,7 @@ export default function RepoFormView() {
   const [repositoryType, setRepositoryType] = useState<RepositoryType>("public");
   const [personalAccessToken, setPersonalAccessToken] = useState("");
   const [changeDetectionMethod, setChangeDetectionMethod] =
-    useState<ChangeDetectionMethod>("webhook");
+    useState<ChangeDetectionMethod>("polling");
   const [branches, setBranches] = useState<string[]>([]);
   const [selectedBranch, setSelectedBranch] = useState("");
   const [branchLookupLoading, setBranchLookupLoading] = useState(false);
@@ -211,7 +211,7 @@ export default function RepoFormView() {
       icon: <BoltOutlinedIcon fontSize="small" />,
       title: "Change detection",
       description:
-        "GitHub webhook is recommended. Polling requires backend configuration and is not yet connected to analysis.",
+        "Polling checks for repository updates every 2 minutes. GitHub webhook support is planned for a future release.",
     },
     {
       icon: <DescriptionOutlinedIcon fontSize="small" />,
@@ -221,55 +221,14 @@ export default function RepoFormView() {
     },
   ];
 
-  const prerequisiteSteps =
-    changeDetectionMethod === "webhook"
-      ? [
-          <Typography key="deploy" variant="body2">
-            Deploy the API so GitHub can reach it over public HTTPS.
-          </Typography>,
-          <Typography key="settings" variant="body2">
-            In your repository, open <strong>Settings → Webhooks → Add webhook</strong>.
-          </Typography>,
-          <Box key="url">
-            <Typography variant="body2">Use this payload URL:</Typography>
-            <Typography
-              component="code"
-              variant="body2"
-              sx={{
-                display: "block",
-                mt: 0.75,
-                p: 1.25,
-                bgcolor: "background.paper",
-                border: 1,
-                borderColor: "divider",
-                borderRadius: 1.25,
-                fontFamily: "monospace",
-                overflowWrap: "anywhere",
-              }}
-            >
-              https://YOUR_API_HOST/webhook/trigger
-            </Typography>
-            <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
-              Replace YOUR_API_HOST with your deployed API host; localhost will not work.
-            </Typography>
-          </Box>,
-          <Typography key="events" variant="body2">
-            Choose <strong>application/json</strong>, select <strong>Just the push event</strong>,
-            keep the webhook active, then save it.
-          </Typography>,
-          <Typography key="test" variant="body2">
-            Push a commit to the repository to test the webhook delivery.
-          </Typography>,
-        ]
-      : [
-          <Typography key="configure" variant="body2">
-            Configure the API&apos;s repository and branch settings to match the values entered
-            above.
-          </Typography>,
-          <Typography key="schedule" variant="body2">
-            Keep the API service running. Its current polling schedule runs every five minutes.
-          </Typography>,
-        ];
+  const prerequisiteSteps = [
+    <Typography key="configure" variant="body2">
+      Configure the API&apos;s repository and branch settings to match the values entered above.
+    </Typography>,
+    <Typography key="schedule" variant="body2">
+      Keep the API service running. It checks for repository updates every 2 minutes.
+    </Typography>,
+  ];
 
   return (
     <>
@@ -331,7 +290,7 @@ export default function RepoFormView() {
                   color: "primary.contrastText",
                 }}
               >
-                {changeDetectionMethod === "webhook" ? <BoltOutlinedIcon /> : <SyncOutlinedIcon />}
+                <SyncOutlinedIcon />
               </Box>
               <Box sx={{ flex: 1, minWidth: 0 }}>
                 <Typography
@@ -340,31 +299,18 @@ export default function RepoFormView() {
                   component="h2"
                   sx={{ fontWeight: 700, lineHeight: 1.25 }}
                 >
-                  {changeDetectionMethod === "webhook" ? "GitHub webhook prerequisite" : "Polling setup"}
+                  Polling setup
                 </Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
-                  {changeDetectionMethod === "webhook"
-                    ? "Set up push notifications from GitHub to the API."
-                    : "Check for repository updates on the backend schedule."}
+                  Check for repository updates every 2 minutes on the backend schedule.
                 </Typography>
               </Box>
-              {changeDetectionMethod === "webhook" ? (
-                <Chip
-                  label="Recommended"
-                  color="primary"
-                  size="small"
-                  variant="outlined"
-                  sx={{ display: { xs: "none", sm: "inline-flex" }, fontWeight: 600 }}
-                />
-              ) : null}
             </Stack>
           </AccordionSummary>
           <AccordionDetails id="change-detection-content" sx={{ px: { xs: 2, sm: 2.5 }, pt: 0, pb: 2.5 }}>
             <Stack spacing={2}>
               <Typography variant="body2" color="text.secondary">
-                {changeDetectionMethod === "webhook"
-                  ? "Complete these steps before expecting push events to trigger analysis."
-                  : "Polling runs in the API service and does not require a GitHub webhook."}
+                Polling runs in the API service and does not require a GitHub webhook.
               </Typography>
               <Stack component="ol" spacing={1.25} sx={{ m: 0, p: 0, listStyle: "none" }}>
                 {prerequisiteSteps.map((step, index) => (
@@ -420,9 +366,8 @@ export default function RepoFormView() {
                   sx={{ mt: 0.125, flexShrink: 0, color: "warning.dark" }}
                 />
                 <Typography variant="caption" color="text.primary">
-                  {changeDetectionMethod === "webhook"
-                    ? "Security note: this backend does not currently verify GitHub webhook signatures. A webhook secret is not enforced by the endpoint; add signature verification before using it in production."
-                    : "Polling is currently configured on the backend, not saved by this form. The existing poll job checks the latest commit but does not yet trigger analysis."}
+                  Polling is currently configured on the backend, not saved by this form. The
+                  existing poll job checks the latest commit but does not yet trigger analysis.
                 </Typography>
               </Paper>
             </Stack>
@@ -694,10 +639,12 @@ export default function RepoFormView() {
               }}
               fullWidth
               disabled={submitLoading}
-              helperText="Choose a setup guide. GitHub webhook is recommended for near-instant updates."
+              helperText="Polling is currently supported. GitHub webhook support is planned for a future release."
             >
-              <MenuItem value="webhook">GitHub webhook (Recommended)</MenuItem>
-              <MenuItem value="polling">Polling (every 5 minutes)</MenuItem>
+              <MenuItem value="polling">Polling (every 2 minutes)</MenuItem>
+              <MenuItem value="webhook" disabled>
+                GitHub webhook (Future Scope)
+              </MenuItem>
             </TextField>
             {submitError ? (
               <Alert severity="error" variant="outlined" role="alert" sx={{ borderRadius: 1.5 }}>
@@ -936,8 +883,8 @@ export default function RepoFormView() {
                     sx={{ bgcolor: "background.paper" }}
                   />
                   <Chip
-                    icon={<BoltOutlinedIcon />}
-                    label={changeDetectionMethod === "webhook" ? "Webhook guide" : "Polling guide"}
+                    icon={<SyncOutlinedIcon />}
+                    label="Polling (2 minutes)"
                     size="small"
                     variant="outlined"
                     sx={{ bgcolor: "background.paper" }}
@@ -946,8 +893,9 @@ export default function RepoFormView() {
               </Stack>
             </Paper>
             <Alert severity="info" variant="outlined" sx={{ borderRadius: 1.5 }}>
-              The change-detection choice is guidance only; configure it separately to enable
-              automatic updates.
+              Polling checks for repository updates every 2 minutes. Automatic analysis from
+              detected changes is not yet enabled; GitHub webhook support is planned for a future
+              release.
             </Alert>
             <Box>
               <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
@@ -955,9 +903,7 @@ export default function RepoFormView() {
               </Typography>
               <Stack component="ol" spacing={1} sx={{ m: 0, p: 0, listStyle: "none" }}>
                 {[
-                  changeDetectionMethod === "webhook"
-                    ? "Configure the GitHub push webhook"
-                    : "Configure backend polling for this repository",
+                  "Configure backend polling for this repository",
                   "Review the changes detected for this repository",
                   "Select changes to prepare an analysis",
                 ].map((step, index) => (

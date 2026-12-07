@@ -27,7 +27,7 @@ class AnalyzerConfig(BaseModel):
     base_url: str = Field(min_length=1)
     model: str = "openai/gpt-6-luna"
     high_model: str = "openai/gpt-6.2-sol"
-    embedding_model: str = "openai/text-embedding-3-small"
+    embedding_model: str = "amazon.titan-embed-text-v2:0"
     medium_runner: MediumRunner = MEDIUM_ANALYSIS_RUNNER
     chroma_directory: Path | None = None
 
