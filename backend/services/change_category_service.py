@@ -39,7 +39,13 @@ class ChangeCategoryService:
         file_content = _commit_text(files, "source_code")
         change = _commit_text(files, "change")
         if self._use_jev:
-            result = await JevAnalyzer(api_key=os.environ["TYPESAFE_API_KEY"]).classify(
+            api_key = os.environ.get("TYPESAFE_API_KEY", "").strip()
+            if not api_key:
+                raise RuntimeError(
+                    "TYPESAFE_API_KEY is not set in backend/.env. "
+                    "It is only required when JEV classification is enabled."
+                )
+            result = await JevAnalyzer(api_key=api_key).classify(
                 JevRequest(file_content=file_content, change=change)
             )
             category = result.category

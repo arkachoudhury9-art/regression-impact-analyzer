@@ -45,7 +45,7 @@ BASE_URL=https://your-provider.example/v1
 GITHUB_TOKEN=
 GITHUB_TOKEN_ENCRYPTION_KEY=
 
-TYPESAFE_API_KEY=your-typesafe-key
+TYPESAFE_API_KEY=
 MONGODB_URL=mongodb://localhost:27017
 MONGO_DB_NAME=impact_change
 ```
@@ -64,7 +64,8 @@ uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_
 
 Paste the printed line into `.env` as the value. It looks like a long random string.
 
-- **TYPESAFE_API_KEY**, **MONGODB_URL**, and **MONGO_DB_NAME** have to be present or the service will stop while starting. The current review path does not use them. Any non-empty placeholder is enough for the last two if you do not run a MongoDB database. Example values are already in the block above.
+- **TYPESAFE_API_KEY** is optional. Leave it blank. The labels on new commits are written with **API_KEY**. This key is only read if JEV classification is switched on in the service.
+- **MONGODB_URL** and **MONGO_DB_NAME** are optional. The current review path does not use MongoDB, and the service starts without them. Add both only if you turn the MongoDB connection back on.
 
 Also create `regression_agents/.env` with `API_KEY` and `BASE_URL`, as described in the [agents guide](../regression_agents/README.md).
 
