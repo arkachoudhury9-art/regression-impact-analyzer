@@ -2,24 +2,12 @@ from pathlib import Path
 
 from langchain.agents import create_agent
 from langchain.agents.middleware import FilesystemFileSearchMiddleware
-from pydantic import BaseModel
 
+from regression_agents.guardrail import AnalysisOutput
 from regression_agents.model_provider import get_high_model
 from regression_agents.prompts.high_analysis import HIGH_ANALYSIS_PROMPT
-from regression_agents.schemas import AnalysisLevel
 from regression_agents.tools.document_retrieval import document_retrieval_tool
 from regression_agents.tools.read_file import read_file_tool
-
-
-class RegressionRisk(BaseModel):
-    risk: str
-    reason: str
-    affected_area: str
-    severity: AnalysisLevel
-
-
-class HighAnalysisResult(BaseModel):
-    regression_risks: list[RegressionRisk]
 
 
 async def run_high_analysis(
@@ -37,6 +25,7 @@ async def run_high_analysis(
 Repository inspection guidelines:
 
 - Inspect the repository before identifying regression risks.
+- Follow the language of each file. Do not assume a language, framework, or runtime.
 - Use repository search and file-reading tools to trace dependencies.
 - Use document retrieval to investigate relevant business rules, requirements, and functional workflows.
 - Retrieve additional documentation when necessary.
@@ -53,7 +42,7 @@ Repository inspection guidelines:
         ],
         system_prompt=instructions,
         middleware=[FilesystemFileSearchMiddleware(root_path=str(repo_path))],
-        response_format=HighAnalysisResult,
+        response_format=AnalysisOutput,
     )
 
     result = await agent.ainvoke(
@@ -73,5 +62,4 @@ Repository inspection guidelines:
         }
     )
 
-    analysis = result["structured_response"]
-    return [risk.model_dump() for risk in analysis.regression_risks]
+    return AnalysisOutput.from_output(result["structured_response"])

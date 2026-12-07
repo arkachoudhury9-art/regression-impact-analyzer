@@ -32,7 +32,8 @@ async def lifespan(app: FastAPI) :
                 github.REPOSITORY_NAME, github.REPOSITORY_BRANCH
             )
         poll_scheduler = PollScheduler()
-        scheduler.add_job(poll_scheduler.poll, "interval", seconds=900,max_instances=1,coalesce=True,replace_existing=True)
+        # 60/hour unauthenticated limit.
+        scheduler.add_job(poll_scheduler.poll, "interval", seconds=120,max_instances=1,coalesce=True,replace_existing=True)
         scheduler.start()
     # await mongodb.connect()
     try:

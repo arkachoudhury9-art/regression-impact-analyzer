@@ -1,5 +1,3 @@
-import json
-
 from agents import Runner
 from agents.run import RunConfig
 from agents.sandbox import SandboxRunConfig
@@ -10,6 +8,7 @@ from agents.sandbox.sandboxes.docker import (
 from docker import from_env as docker_from_env
 
 from regression_agents.agents.medium_agent.agent_config import create_medium_agent
+from regression_agents.guardrail import AnalysisOutput
 
 
 async def run_medium_analysis(
@@ -49,13 +48,7 @@ async def run_medium_analysis(
             run_config=run_config,
         )
 
-        output = result.final_output
-
-        # Convert the agent's JSON response into Python data.
-        if isinstance(output, str):
-            output = json.loads(output)
-
-        return output.get("regression_risks", [])
+        return AnalysisOutput.from_output(result.final_output)
 
     finally:
         docker_connection.close()

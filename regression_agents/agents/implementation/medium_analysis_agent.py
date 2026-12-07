@@ -2,22 +2,11 @@ from pathlib import Path
 
 from langchain.agents import create_agent
 from langchain.agents.middleware import FilesystemFileSearchMiddleware
-from pydantic import BaseModel
 
+from regression_agents.guardrail import AnalysisOutput
 from regression_agents.model_provider import get_chat_model
 from regression_agents.prompts.medium_analysis import MEDIUM_ANALYSIS_PROMPT
 from regression_agents.tools.read_file import read_file_tool
-
-
-class RegressionRisk(BaseModel):
-    risk: str
-    reason: str
-    affected_area: str
-    severity: str
-
-
-class MediumAnalysisResult(BaseModel):
-    regression_risks: list[RegressionRisk]
 
 
 async def run_medium_analysis(
@@ -34,13 +23,14 @@ async def run_medium_analysis(
 Repository inspection guidelines:
 
 - Search and read the repository on disk before identifying regression risks.
+- Follow the language of each file. Do not assume a language, framework, or runtime.
 - Use glob_search to find files and grep_search to find references.
 - Use read_file to inspect the files those searches return.
 - Do not modify, delete, or create repository source files.
 - Do not execute application code, builds, or tests.
 - Do not perform security analysis.
 - Base every identified risk on evidence from the repository.
-- If evidence is insufficient, indicate that further investigation is required.
+- If the code you inspected does not establish a relationship, omit that finding.
 - Return valid JSON matching the requested output format.
 """
 
@@ -49,7 +39,7 @@ Repository inspection guidelines:
         tools=[read_file_tool(repo_path)],
         system_prompt=instructions,
         middleware=[FilesystemFileSearchMiddleware(root_path=str(repo_path))],
-        response_format=MediumAnalysisResult,
+        response_format=AnalysisOutput,
     )
     result = await agent.ainvoke(
         {
@@ -65,5 +55,4 @@ Repository inspection guidelines:
             ]
         }
     )
-    analysis = result["structured_response"]
-    return [risk.model_dump() for risk in analysis.regression_risks]
+    return AnalysisOutput.from_output(result["structured_response"])

@@ -55,8 +55,8 @@ def get_embeddings() -> OpenAIEmbeddings:
     )
 
 
-def chroma_directory() -> Path:
-    config = current_config()
-    if config.chroma_directory is not None:
-        return config.chroma_directory
+def chroma_directory(config: AnalyzerConfig | None = None) -> Path:
+    selected = current_config() if config is None else config
+    if selected.chroma_directory is not None:
+        return selected.chroma_directory
     return PACKAGE_DIR / "chroma_db"

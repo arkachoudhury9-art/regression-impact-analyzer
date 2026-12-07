@@ -53,3 +53,17 @@ class AnalysisResult(BaseModel):
     regression_risks: list[RegressionRisk]
     security_risks: list[str]
     analysis_level: AnalysisLevel
+
+
+class ApprovalRequest(BaseModel):
+    type: Literal["high_analysis_approval"] = "high_analysis_approval"
+    message: str
+    change_summary: str
+    changed_files: list[str]
+
+
+class AnalysisPendingApproval(BaseModel):
+    status: Literal["awaiting_approval"] = "awaiting_approval"
+    thread_id: str
+    approval_request: ApprovalRequest
+

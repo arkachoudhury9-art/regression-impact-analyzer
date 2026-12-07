@@ -9,11 +9,12 @@ CategoryName = Literal["template", "business_logic", "ui"]
 
 CHANGE_CATEGORY_INSTRUCTIONS = """
 Classify one git commit. `file_content` is the files after the commit. `change` is the diffs for every file in that commit.
+The files may be in any programming language, or in several. Judge the behavior, not the language or framework.
 
 Choose one category for the commit as a whole:
 - template: scaffolding, generated files, or repeated structure that does not change product behavior.
 - business_logic: rules, calculations, data handling, validation, persistence, permissions, or API behavior. Choose this when any file changes what the product does.
-- ui: layout, styling, copy, or component presentation, while the product rules stay the same.
+- ui: layout, styling, copy, templates, or other presentation, while the product rules stay the same.
 
 Choose one criticality for the commit as a whole, using its most serious effect:
 - low: copy, formatting, or presentation, with no change to behavior, data, security, or availability.

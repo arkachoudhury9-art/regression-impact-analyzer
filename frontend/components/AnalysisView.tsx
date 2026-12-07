@@ -14,16 +14,28 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
 import CircularProgress from "@mui/material/CircularProgress";
+import Dialog from "@mui/material/Dialog";
+import DialogActions from "@mui/material/DialogActions";
+import DialogContent from "@mui/material/DialogContent";
+import DialogTitle from "@mui/material/DialogTitle";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { type AnalysisResponse, type ChangedFile, readStoredChangeIds, requestAnalysis } from "../lib/analysis";
+import {
+  type AnalysisApiResult,
+  type AnalysisResponse,
+  type ApprovalDetails,
+  type ChangedFile,
+  readStoredChangeIds,
+  requestAnalysis,
+  resumeAnalysis,
+} from "../lib/analysis";
 import { type Criticality, CRITICALITY_RANK } from "../lib/changes";
 import CriticalityChip from "./CriticalityChip";
 
-type RequestState = "requesting" | "ready" | "failed";
+type RequestState = "requesting" | "approval" | "ready" | "failed";
 
 const VISIBLE_ID_CHIPS = 24;
 
@@ -266,19 +278,37 @@ export default function AnalysisView() {
   const [state, setState] = useState<RequestState>("requesting");
   const [error, setError] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<AnalysisResponse | null>(null);
+  const [approval, setApproval] = useState<ApprovalDetails | null>(null);
+  const [threadId, setThreadId] = useState<string | null>(null);
+  const [progressLabel, setProgressLabel] = useState("Running regression analysis…");
+
+  const applyResult = (result: AnalysisApiResult) => {
+    if (result.status === "awaiting_approval" && result.approval && result.thread_id) {
+      setApproval(result.approval);
+      setThreadId(result.thread_id);
+      setAnalysis(null);
+      setState("approval");
+      return;
+    }
+    setApproval(null);
+    setThreadId(null);
+    setAnalysis(result);
+    setState("ready");
+  };
 
   const submit = useCallback(
     async (signal?: AbortSignal) => {
       if (!changeIds || changeIds.length === 0) {
         return;
       }
+      setProgressLabel("Running regression analysis…");
       setState("requesting");
       setError(null);
       setAnalysis(null);
+      setApproval(null);
+      setThreadId(null);
       try {
-        const result = await requestAnalysis(changeIds, signal);
-        setAnalysis(result);
-        setState("ready");
+        applyResult(await requestAnalysis(changeIds, signal));
       } catch (err) {
         if (signal?.aborted) {
           return;
@@ -289,6 +319,22 @@ export default function AnalysisView() {
     },
     [changeIds],
   );
+
+  const decide = async (approved: boolean) => {
+    if (!threadId) {
+      return;
+    }
+    setProgressLabel("Continuing analysis…");
+    setState("requesting");
+    setError(null);
+    try {
+      applyResult(await resumeAnalysis(threadId, approved));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unknown error");
+      setApproval(null);
+      setState("failed");
+    }
+  };
 
   useEffect(() => {
     setChangeIds(readStoredChangeIds());
@@ -363,7 +409,7 @@ export default function AnalysisView() {
             <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }} aria-live="polite">
               <CircularProgress size={20} />
               <Typography variant="body2" color="text.secondary">
-                Running regression analysis…
+                {progressLabel}
               </Typography>
             </Stack>
           ) : null}
@@ -384,6 +430,64 @@ export default function AnalysisView() {
           {state === "ready" && analysis ? (
             <AnalysisResult analysis={analysis} />
           ) : null}
+
+          <Dialog
+            open={state === "approval" && approval !== null}
+            fullWidth
+            maxWidth="sm"
+            slotProps={{ paper: { sx: { borderRadius: 2 } } }}
+          >
+            <DialogTitle sx={{ pb: 1 }}>Run high analysis?</DialogTitle>
+            <DialogContent>
+              <Stack spacing={2}>
+                <Typography variant="body2" sx={{ lineHeight: 1.7 }}>
+                  {approval?.message}
+                </Typography>
+                {approval?.change_summary ? (
+                  <Box>
+                    <Typography variant="subtitle2" sx={{ mb: 0.75 }}>
+                      Change summary
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: "pre-wrap", lineHeight: 1.7 }}>
+                      {approval.change_summary}
+                    </Typography>
+                  </Box>
+                ) : null}
+                {approval && approval.changed_files.length > 0 ? (
+                  <Box>
+                    <Typography variant="subtitle2" sx={{ mb: 0.75 }}>
+                      {approval.changed_files.length === 1 ? "Changed file" : "Changed files"}
+                    </Typography>
+                    <Stack spacing={0.75}>
+                      {approval.changed_files.map((file) => (
+                        <Typography
+                          key={file}
+                          variant="body2"
+                          sx={{
+                            px: 1.25,
+                            py: 0.75,
+                            borderRadius: 1,
+                            bgcolor: "#f8f9fb",
+                            fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+                            fontSize: 13,
+                            wordBreak: "break-all",
+                          }}
+                        >
+                          {file}
+                        </Typography>
+                      ))}
+                    </Stack>
+                  </Box>
+                ) : null}
+              </Stack>
+            </DialogContent>
+            <DialogActions sx={{ px: 3, pb: 2.5 }}>
+              <Button onClick={() => void decide(false)}>No</Button>
+              <Button variant="contained" onClick={() => void decide(true)}>
+                Yes
+              </Button>
+            </DialogActions>
+          </Dialog>
         </>
       )}
     </Stack>

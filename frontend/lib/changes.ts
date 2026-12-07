@@ -24,6 +24,9 @@ export function fileNames(change: Change): string {
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
 
+/** Same interval as the backend repository poll in backend/main.py. */
+export const CHANGE_POLL_INTERVAL_MS = 120_000;
+
 export const CRITICALITY_RANK: Record<Criticality, number> = {
   low: 1,
   medium: 2,

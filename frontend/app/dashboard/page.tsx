@@ -11,7 +11,7 @@ import { useCallback, useEffect, useState } from "react";
 import AppHeader from "../../components/AppHeader";
 import ChangesTable from "../../components/ChangesTable";
 import SummaryCards from "../../components/SummaryCards";
-import { type Change, fetchChanges } from "../../lib/changes";
+import { type Change, CHANGE_POLL_INTERVAL_MS, fetchChanges } from "../../lib/changes";
 
 const timeFormatter = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
 
@@ -22,20 +22,28 @@ export default function DashboardPage() {
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [repositoryId, setRepositoryId] = useState<number | undefined>();
 
-  const loadChanges = useCallback(async (signal?: AbortSignal, targetRepositoryId?: number) => {
-    setLoading(true);
-    setError(null);
-    try {
-      setChanges(await fetchChanges(targetRepositoryId, signal));
-      setLastUpdated(new Date());
-    } catch (err) {
-      if (signal?.aborted) {
-        return;
+  const loadChanges = useCallback(
+    async (signal?: AbortSignal, targetRepositoryId?: number, background = false) => {
+      if (!background) {
+        setLoading(true);
+        setError(null);
       }
-      setError(err instanceof Error ? err.message : "Unknown error");
-    }
-    setLoading(false);
-  }, []);
+      try {
+        setChanges(await fetchChanges(targetRepositoryId, signal));
+        setLastUpdated(new Date());
+        setError(null);
+      } catch (err) {
+        if (signal?.aborted) {
+          return;
+        }
+        setError(err instanceof Error ? err.message : "Unknown error");
+      }
+      if (!background) {
+        setLoading(false);
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     const rawRepositoryId = new URLSearchParams(window.location.search).get("repository_id");
@@ -48,7 +56,13 @@ export default function DashboardPage() {
 
     const controller = new AbortController();
     void loadChanges(controller.signal, selectedRepositoryId);
-    return () => controller.abort();
+    const interval = window.setInterval(() => {
+      void loadChanges(controller.signal, selectedRepositoryId, true);
+    }, CHANGE_POLL_INTERVAL_MS);
+    return () => {
+      controller.abort();
+      window.clearInterval(interval);
+    };
   }, [loadChanges]);
 
   return (
@@ -73,7 +87,7 @@ export default function DashboardPage() {
             <Stack direction="row" spacing={2} sx={{ alignItems: "center", flexShrink: 0 }}>
               {lastUpdated ? (
                 <Typography variant="caption" color="text.secondary" aria-live="polite">
-                  Updated {timeFormatter.format(lastUpdated)}
+                  Updated {timeFormatter.format(lastUpdated)}. Refreshes every 2 minutes.
                 </Typography>
               ) : null}
               <Button

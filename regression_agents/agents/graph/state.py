@@ -24,3 +24,4 @@ class RegressionState(TypedDict):
     repository_path: str
     repository_id: int
     latest_commit_sha: str
+    human_analysis_decision: bool | None

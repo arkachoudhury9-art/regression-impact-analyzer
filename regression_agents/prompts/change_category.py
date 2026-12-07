@@ -2,7 +2,8 @@ CHANGE_CATEGORY_PROMPT = {
     "category": {
         "instructions": (
             "Using `change` as the diffs for every file in one commit and `file_content` as those files after the commit, "
-            "which kind of change does the commit make overall?"
+            "which kind of change does the commit make overall? "
+            "The files may be in any programming language. Judge the behavior, not the language or framework."
         ),
         "criteria": {
             "template": (
@@ -15,14 +16,15 @@ CHANGE_CATEGORY_PROMPT = {
             ),
             "ui": (
                 "The commit changes what a person sees or interacts with, and the files keep the same rules. "
-                "Examples: layout, styling, copy, or component presentation."
+                "Examples: layout, styling, copy, templates, or other presentation, in whatever language those files use."
             ),
         },
     },
     "criticality": {
         "instructions": (
             "Using `change` as the diffs for every file in one commit and `file_content` as those files after the commit, "
-            "how much harm can this commit cause if it is wrong? Judge the commit as a whole, using its most serious effect."
+            "how much harm can this commit cause if it is wrong? Judge the commit as a whole, using its most serious effect. "
+            "The files may be in any programming language. Judge the behavior, not the language or framework."
         ),
         "criteria": [
             "The commit is local copy, formatting, or presentation. The files show no change to behavior, data, security, or availability.",

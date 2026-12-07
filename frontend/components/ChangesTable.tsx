@@ -134,7 +134,7 @@ export default function ChangesTable({ changes, loading, repositoryId }: Changes
   const [criticalityFilter, setCriticalityFilter] = useState<CriticalityFilter>("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
-  const [sortKey, setSortKey] = useState<SortKey>("criticality");
+  const [sortKey, setSortKey] = useState<SortKey>("created_at");
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);

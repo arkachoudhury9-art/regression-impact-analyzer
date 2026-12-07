@@ -26,6 +26,14 @@ from services.github_service import GithubService
 
 logger = logging.getLogger(__name__)
 
+def _analyzer() -> RegressionAnalyzer:
+    return RegressionAnalyzer(
+        config=AnalyzerConfig(
+            api_key=SecretStr(os.environ["API_KEY"]),
+            base_url=os.environ["BASE_URL"],
+        )
+    )
+
 def _criticality(change: Change) -> AnalysisLevel:
     if change.criticality is None:
         raise ValueError(f"Change {change.id} has no criticality")
@@ -66,17 +74,24 @@ class AnalysisService:
         ]
         if len(changed_files) != len(changes):
             raise ValueError("Every change needs a file name and source")
-        result = await RegressionAnalyzer(
-            config=AnalyzerConfig(
-                api_key=SecretStr(os.environ["API_KEY"]),
-                base_url=os.environ["BASE_URL"],
-            )
-        ).analyze(
-            AgentAnalysisRequest(
-                changed_files=changed_files,
-                repository_path=str(snapshot_dir),
-                repository_id=latest.repository_id,
-                latest_commit_sha=commit_sha,
-            )
+        request = AgentAnalysisRequest(
+            changed_files=changed_files,
+            repository_path=str(snapshot_dir),
+            repository_id=latest.repository_id,
+            latest_commit_sha=commit_sha,
         )
+        return await self._run(lambda analyzer: analyzer.analyze(request))
+
+    async def resume(self, thread_id: str, approved: bool) -> dict:
+        return await self._run(
+            lambda analyzer: analyzer.resume_analysis(thread_id, approved)
+        )
+
+    async def _run(self, action) -> dict:
+        analyzer = _analyzer()
+        await analyzer.initialize()
+        try:
+            result = await action(analyzer)
+        finally:
+            await analyzer.close()
         return result.model_dump()

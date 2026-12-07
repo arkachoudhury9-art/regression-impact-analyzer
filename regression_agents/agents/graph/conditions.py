@@ -8,3 +8,12 @@ def route_analysis(state: RegressionState) -> str:
         return "medium"
     else:
         return "high"
+
+
+def human_analysis_decision(state: RegressionState) -> str:
+    if state["human_analysis_decision"] is None:
+        return "pending"
+    elif state["human_analysis_decision"]:
+        return "high"
+    else:
+        return "medium"

@@ -37,14 +37,15 @@ Repository inspection guidelines:
 
 - The repository is available under the repo/ directory.
 - Explore the repository before identifying regression risks.
-- Inspect relevant files, functions, classes and dependencies.
+- Follow the language of each file. Do not assume a language, framework, or runtime.
+- Inspect the symbols and dependencies that language uses.
 - Trace references to understand the impact of changes.
 - Use shell and filesystem capabilities for repository inspection.
 - Do not modify, delete or create repository source files.
 - Do not execute application code, builds or tests.
 - Do not perform security analysis.
 - Base every identified risk on evidence from the repository.
-- If evidence is insufficient, indicate that further investigation is required.
+- If the code you inspected does not establish a relationship, omit that finding.
 - Return valid JSON matching the requested output format.
 """
 

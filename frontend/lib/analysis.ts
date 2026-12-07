@@ -20,6 +20,18 @@ export type AnalysisResponse = {
   changed_files: ChangedFile[];
 };
 
+export type ApprovalDetails = {
+  message: string;
+  change_summary: string;
+  changed_files: string[];
+};
+
+export type AnalysisApiResult = AnalysisResponse & {
+  status: "complete" | "awaiting_approval";
+  thread_id: string | null;
+  approval: ApprovalDetails | null;
+};
+
 const SELECTION_STORAGE_KEY = "analysis.changeIds";
 
 function validChangeIds(value: unknown): number[] {
@@ -45,18 +57,36 @@ export function readStoredChangeIds(): number[] {
   }
 }
 
+async function readAnalysis(response: Response, label: string): Promise<AnalysisApiResult> {
+  if (!response.ok) {
+    throw new Error(`${label} returned ${response.status}`);
+  }
+  return response.json() as Promise<AnalysisApiResult>;
+}
+
 export async function requestAnalysis(
   changeIds: number[],
   signal?: AbortSignal,
-): Promise<AnalysisResponse> {
+): Promise<AnalysisApiResult> {
   const response = await fetch(`${API_URL}/analysis/`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ change_ids: changeIds }),
     signal,
   });
-  if (!response.ok) {
-    throw new Error(`Analysis API returned ${response.status}`);
-  }
-  return response.json() as Promise<AnalysisResponse>;
+  return readAnalysis(response, "Analysis API");
+}
+
+export async function resumeAnalysis(
+  threadId: string,
+  approved: boolean,
+  signal?: AbortSignal,
+): Promise<AnalysisApiResult> {
+  const response = await fetch(`${API_URL}/analysis/resume`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ thread_id: threadId, approved }),
+    signal,
+  });
+  return readAnalysis(response, "Analysis resume API");
 }
