@@ -26,3 +26,8 @@ regression-agents = { path = "../regression_agents", editable = true }
 
 [tool.setuptools]
 py-modules = ["main"]
+
+[dependency-groups]
+dev = [
+    "pyright>=1.1.414",
+]
