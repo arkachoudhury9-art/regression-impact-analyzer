@@ -151,6 +151,7 @@ class AnalysisOutput(BaseModel):
             "Do not answer that no regression risk was found."
         )
         first = await client.chat.completions.create(
+            name="repair-findings",  # pyright: ignore[reportCallIssue]  # Langfuse-only kwarg
             model=model,
             messages=[{"role": "system", "content": prompt}],
         )
@@ -158,6 +159,7 @@ class AnalysisOutput(BaseModel):
         if parsed:
             return parsed
         second = await client.chat.completions.create(
+            name="repair-findings",  # pyright: ignore[reportCallIssue]  # Langfuse-only kwarg
             model=model,
             messages=[
                 {"role": "system", "content": prompt},

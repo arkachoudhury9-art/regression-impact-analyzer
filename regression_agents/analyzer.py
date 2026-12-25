@@ -2,6 +2,8 @@ from contextlib import AbstractAsyncContextManager
 from uuid import uuid4
 
 from langchain_core.runnables import RunnableConfig
+from langfuse import get_client, observe, propagate_attributes
+from langfuse.langchain import CallbackHandler
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command
@@ -45,6 +47,8 @@ class RegressionAnalyzer:
         self.checkpointer = None
         self.graph = None
 
+    # capture_* are off: the default would record the whole request, including file contents.
+    @observe(name="analyze-regression-impact", capture_input=False, capture_output=False)
     async def analyze(
         self,
         request: AnalysisRequest,
@@ -75,12 +79,34 @@ class RegressionAnalyzer:
         }
         token = activate_config(self.config)
         thread_id = str(uuid4())
-        config: RunnableConfig = {"configurable": {"thread_id": thread_id}}
+        # The handler records graph nodes, agent model calls and tool calls. LangChain
+        # passes it down to the agents that run inside the nodes.
+        config: RunnableConfig = {
+            "configurable": {"thread_id": thread_id},
+            "callbacks": [CallbackHandler()],
+        }
+        langfuse = get_client()
+        langfuse.update_current_span(
+            input=[
+                {"file_path": item.file_path, "criticality": item.criticality}
+                for item in request.changed_files
+            ]
+        )
         try:
-            result = await graph.ainvoke(state, config=config)
+            # Everything the graph calls inside this block joins the trace and the session.
+            # resume_analysis uses the same session_id, so a paused review stays together.
+            with propagate_attributes(
+                session_id=thread_id,
+                metadata={
+                    "repository_id": str(request.repository_id),
+                    "commit_sha": request.latest_commit_sha,
+                },
+            ):
+                result = await graph.ainvoke(state, config=config)
             interrupts = result.get("__interrupt__", [])
             if interrupts:
                 payload = interrupts[0].value
+                langfuse.update_current_span(output={"status": "awaiting_approval"})
                 return AnalysisPendingApproval(
                     thread_id=thread_id,
                     approval_request=ApprovalRequest(
@@ -91,25 +117,48 @@ class RegressionAnalyzer:
                         ],
                     ),
                 )
-            return self._build_analysis_result(result, request)
+            analysis = self._build_analysis_result(result, request)
+            langfuse.update_current_span(
+                output={
+                    "status": "complete",
+                    "analysis_level": analysis.analysis_level,
+                    "risk_count": len(analysis.regression_risks),
+                }
+            )
+            return analysis
         finally:
             reset_config(token)
 
+    @observe(name="resume-regression-analysis", capture_input=False, capture_output=False)
     async def resume_analysis(self, thread_id: str, approved: bool) -> AnalysisResult:
         graph = self.graph
         if graph is None:
             raise RuntimeError("RegressionAnalyzer is not initialized. Call initialize() first.")
-        config: RunnableConfig = {"configurable": {"thread_id": thread_id}}
+        config: RunnableConfig = {
+            "configurable": {"thread_id": thread_id},
+            "callbacks": [CallbackHandler()],
+        }
+        langfuse = get_client()
+        langfuse.update_current_span(input={"approved": approved})
         token = activate_config(self.config)
         try:
-            result = await graph.ainvoke(
-                Command(resume={"approved": approved}),
-                config=config,
-            )
+            with propagate_attributes(session_id=thread_id):
+                result = await graph.ainvoke(
+                    Command(resume={"approved": approved}),
+                    config=config,
+                )
             interrupts = result.get("__interrupt__", [])
             if interrupts:
                 raise RuntimeError("The graph is still waiting for human approval.")
-            return self._build_analysis_result(result)
+            analysis = self._build_analysis_result(result)
+            langfuse.update_current_span(
+                output={
+                    "status": "complete",
+                    "analysis_level": analysis.analysis_level,
+                    "risk_count": len(analysis.regression_risks),
+                }
+            )
+            return analysis
         finally:
             reset_config(token)
 

@@ -1,12 +1,10 @@
 from contextvars import ContextVar
 from pathlib import Path
 
-import openai
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 
-# langfuse.openai patches the OpenAI SDK on import. Pyright treats its
-# re-exported `openai` name as private, so the client is built from openai itself.
-import langfuse.openai  # noqa: F401
+# Langfuse's drop-in import. Clients made from this class are traced automatically.
+from langfuse.openai import AsyncOpenAI  # pyright: ignore[reportPrivateImportUsage]
 
 from regression_agents.observability import init_langfuse
 from regression_agents.schemas import AnalyzerConfig
@@ -33,9 +31,9 @@ def current_config() -> AnalyzerConfig:
     return config
 
 
-def get_openrouter_client() -> openai.AsyncOpenAI:
+def get_openrouter_client() -> AsyncOpenAI:
     config = current_config()
-    return openai.AsyncOpenAI(api_key=config.api_key.get_secret_value(), base_url=config.base_url)
+    return AsyncOpenAI(api_key=config.api_key.get_secret_value(), base_url=config.base_url)
 
 
 def get_chat_model() -> ChatOpenAI:

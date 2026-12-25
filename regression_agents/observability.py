@@ -1,7 +1,9 @@
 from functools import lru_cache
 
 from langfuse import Langfuse
+from langfuse.span_filter import is_default_export_span
 
+from regression_agents.masking import mask_otel_spans
 from regression_agents.settings import env_optional
 
 
@@ -22,4 +24,12 @@ def init_langfuse() -> Langfuse:
         base_url=env_optional("LANGFUSE_BASE_URL"),
         environment=env_optional("LANGFUSE_TRACING_ENVIRONMENT"),
         tracing_enabled=bool(public_key and secret_key),
+        # Redacts secrets from every span just before it is exported.
+        mask_otel_spans=mask_otel_spans,
+        # LangChain model calls are seen twice: by the CallbackHandler and by the
+        # langfuse.openai patch. Drop the patch's copy, which has the default name.
+        # So every direct OpenAI call needs a name=, or it is not exported.
+        should_export_span=lambda span: (
+            is_default_export_span(span) and span.name != "OpenAI-generation"
+        ),
     )

@@ -1,6 +1,5 @@
 from typing import Literal
 
-from langfuse import get_client, observe
 from pydantic import BaseModel, Field
 
 from regression_agents.model_provider import current_config, get_openrouter_client
@@ -37,19 +36,13 @@ class _ChangeCategoryRequest(BaseModel):
 
 
 class ChangeCategoryAnalyzer:
-    @observe(name="classify-commit", capture_input=False, capture_output=False)
     async def classify(self, *, file_content: str, change: str) -> ChangeCategoryResult:
         request = _ChangeCategoryRequest(file_content=file_content, change=change)
         config = current_config()
-        langfuse = get_client()
-        langfuse.update_current_span(
-            input={"change": request.change},
-            metadata={"feature": "change-category"},
-        )
         client = get_openrouter_client()
         try:
             completion = await client.chat.completions.parse(
-                name="generate-classification",  # pyright: ignore[reportCallIssue]  # Langfuse-only kwarg
+                name="classify-commit",  # pyright: ignore[reportCallIssue]  # Langfuse-only kwarg
                 model=config.model,
                 temperature=0,
                 messages=[
@@ -69,5 +62,4 @@ class ChangeCategoryAnalyzer:
         parsed = completion.choices[0].message.parsed
         if parsed is None:
             raise RuntimeError("Change category completion returned no parsed result")
-        langfuse.update_current_span(output=parsed.model_dump())
         return parsed

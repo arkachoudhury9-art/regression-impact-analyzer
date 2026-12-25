@@ -17,6 +17,7 @@ async def analyze_changed_files(state: RegressionState) -> dict:
         })
     updated_prompt = ANALYZE_CHANGED_FILES_PROMPT.replace("{changed_files}", str(changes))
     response = await get_openrouter_client().chat.completions.create(
+        name="summarize-change",  # pyright: ignore[reportCallIssue]  # Langfuse-only kwarg
         model=current_config().model,
         messages=[
             {"role": "system", "content": updated_prompt},

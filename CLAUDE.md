@@ -79,3 +79,4 @@ There is no test suite, and no Python linter or formatter is configured. Health 
 - Keep the backend as the only GitHub client and the only caller of the agents. The agents take a local snapshot path and never fetch.
 - Never commit `.env` files, `*.db` or `chroma_db/` (all gitignored). GitHub PATs entered in the UI are stored encrypted with `GITHUB_TOKEN_ENCRYPTION_KEY` (Fernet).
 - Severity values are always `low | medium | high` (`AnalysisLevel`), both for commit criticality and for finding severity. These are separate concepts that share the same enum.
+- The user often edits this repo in Cursor at the same time. Re-read a file from disk right before editing it, make the change with the Edit tool (not a scripted rewrite), and treat on-disk changes as deliberate rather than reverting them.

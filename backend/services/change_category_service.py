@@ -1,5 +1,6 @@
 import os
 
+from langfuse import propagate_attributes
 from models.change import Change, ChangeSource, Criticality
 from schemas.github import GitSourceTree
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -51,10 +52,14 @@ class ChangeCategoryService:
             category = result.category
             criticality = Criticality(CriticalityService().get_criticality(result.score))
         else:
-            result = await ChangeCategoryAnalyzer().classify(
-                file_content=file_content,
-                change=change,
-            )
+            # Stamp the classification trace with the commit it belongs to.
+            with propagate_attributes(
+                metadata={"repository_id": str(repository_id), "commit_sha": commit_sha}
+            ):
+                result = await ChangeCategoryAnalyzer().classify(
+                    file_content=file_content,
+                    change=change,
+                )
             category = result.category
             criticality = Criticality(result.criticality)
         tree = github_source_tree.model_dump(mode="json")

@@ -31,11 +31,13 @@ async def _complete(prompt: str, reminder: str | None) -> list[dict[str, str]]:
     model = current_config().model
     if reminder is None:
         response = await client.chat.completions.create(
+            name="analyze-low-risk",  # pyright: ignore[reportCallIssue]  # Langfuse-only kwarg
             model=model,
             messages=[{"role": "system", "content": prompt}],
         )
     else:
         response = await client.chat.completions.create(
+            name="analyze-low-risk",  # pyright: ignore[reportCallIssue]  # Langfuse-only kwarg
             model=model,
             messages=[
                 {"role": "system", "content": prompt},
